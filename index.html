@@ -394,7 +394,7 @@ async function photon(q,rf,n=10){
   const seen=new Set(),out=[];
   for(const f of js.features||[]){const p=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)continue;
     const head=p.name||[p.street,p.housenumber].filter(Boolean).join(' ');if(!head)continue;
-    const rest=[p.name&&p.street?(p.street+(p.housenumber?' '+p.housenumber:'')):'',p.district||p.locality||p.suburb,p.city||p.county,p.state].filter(Boolean);
+    const rest=[p.name&&p.street?(p.street+(p.housenumber?' '+p.housenumber:'')):'',p.district||p.locality||p.suburb,p.city||p.county,p.state].filter(Boolean).filter((v,i,ar)=>ar.indexOf(v)===i&&v!==head);
     const dn=[head,...rest].join(', '),k=dn+'|'+c[1].toFixed(2)+c[0].toFixed(2);if(seen.has(k))continue;seen.add(k);
     out.push({lat:String(c[1]),lon:String(c[0]),display_name:dn})}
   return out}

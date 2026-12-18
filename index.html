@@ -697,12 +697,15 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
 function updateEngine(dt,up,vs){
   if(!ENG)return;const E=ENGINES[CARS[sel.car].id],t=AC.currentTime,sp=Math.abs(car.vx*Math.cos(car.a)+car.vy*Math.sin(car.a)),vmax=CARS[sel.car].max;
   const tops=gearTops();ENG.gear=G.gear;ENG.shiftT=G.shiftT;
-  const lo=ENG.gear>1?tops[ENG.gear-2]*.6:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[ENG.gear-1]-lo||1)));
-  let target=E.idle+(E.red-E.idle)*frac*.92+(up?E.red*.06:0);if(sp<.5)target=up?E.idle*2.2:E.idle;
+  // revs are tied to road speed in the current gear (like a real gearbox); launching in 1st slips the clutch
+  let target=Math.min(E.red,Math.max(E.idle,sp/tops[ENG.gear-1]*E.red*.97));
+  if(ENG.gear===1&&sp<tops[0]*.5)target=Math.max(target,up?E.idle*2.4:E.idle);
+  if(sp<.4)target=up?E.idle*2.4:E.idle;
+  const frac=Math.min(1,ENG.rpm/E.red);
   // a gear change makes the revs fall (up) or jump (down) at once, like a real gearbox, instead of gliding
   if(ENG.pg==null)ENG.pg=G.gear;
-  if(G.gear!==ENG.pg){const upS=G.gear>ENG.pg;ENG.rpm=Math.max(E.idle,target*(upS?.94:1.04));ENG.pg=G.gear;if(ENG.node)ENG.node.port.postMessage({shift:upS?1:-1})}
-  ENG.rpm+=(target-ENG.rpm)*Math.min(1,dt*(ENG.shiftT>0?1.2:(up?5:3)));
+  if(G.gear!==ENG.pg){const upS=G.gear>ENG.pg;ENG.rpm=Math.max(E.idle,target*(upS?1:1.05));ENG.pg=G.gear;if(ENG.node)ENG.node.port.postMessage({shift:upS?1:-1})}
+  ENG.rpm+=(target-ENG.rpm)*Math.min(1,dt*(ENG.shiftT>0?1.2:(up?9:5)));
   const f=ENG.rpm/60*E.fire/2;   // firing frequency
   const on=sel.sound!=='off'&&!paused&&running;
   if(!ENG.o1){ // real-engine synth (AudioWorklet)
@@ -724,13 +727,13 @@ let msgT=0;function flash(t,s=2){const m=$('msg');m.textContent=t;m.style.opacit
 /* ================= physics: car is kept on the road surface ================= */
 /* gearbox: every car shifts through its gears; slow cars launch gently, power drops while shifting */
 const G={gear:1,shiftT:0};
-function gearTops(){const E=ENGINES[CARS[sel.car].id],vm=CARS[sel.car].max,t=[];for(let g=1;g<=E.gears;g++)t.push(vm*(E.gears===1?1:(.22+.78*Math.pow((g-1)/(E.gears-1),1.05))));return t}
+function gearTops(){const E=ENGINES[CARS[sel.car].id],vm=CARS[sel.car].max,t=[],r=E.gears>1?Math.pow(.2,1/(E.gears-1)):1;for(let g=1;g<=E.gears;g++)t.push(vm*Math.pow(r,E.gears-g));return t}
 function gearStep(sp,dt){const E=ENGINES[CARS[sel.car].id],tops=gearTops();
   if(G.gear>E.gears)G.gear=E.gears;
-  if(G.gear<E.gears&&sp>tops[G.gear-1]*.95){G.gear++;G.shiftT=.2}
-  if(G.gear>1&&sp<tops[G.gear-2]*.72)G.gear--;
+  if(G.gear<E.gears&&sp>tops[G.gear-1]*.97){G.gear++;G.shiftT=.22}
+  if(G.gear>1&&sp<tops[G.gear-2]*.68)G.gear--;
   G.shiftT=Math.max(0,G.shiftT-dt);
-  const lo=G.gear>1?tops[G.gear-2]*.6:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
+  const lo=G.gear>1?tops[G.gear-2]*.7:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
   return{tops,frac,pull:G.shiftT>0?0:(.55+.45*(1-Math.pow(frac,3)))}}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}

@@ -206,7 +206,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <h3>🔊 Som do motor</h3><div class="row" id="sounds"></div>
       <h3>🚓 Polícia (depois de 30 multas)</h3><div class="row" id="polices"></div>
 
-      <input type="hidden" id="gkey"><p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM.</p>
+      <input type="hidden" id="gkey"><p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM. Sons de motor: Engine Simulator © 2022 AngeTheGreat (Ange Yaghi), licença MIT.</p>
     </section>
     <div id="load"></div>
   </div>
@@ -676,7 +676,7 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
     const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
     const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();
     ENG={sg,gear:1,rpm:900,shiftT:0,node:null};
-    AC.audioWorklet.addModule(URL.createObjectURL(new Blob([ENGINE_WORKLET],{type:'application/javascript'}))).then(()=>{const n=new AudioWorkletNode(AC,'rr-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});n.connect(master);ENG.node=n}).catch(()=>{});
+    AC.audioWorklet.addModule(URL.createObjectURL(new Blob([ENGINE_WORKLET],{type:'application/javascript'}))).then(()=>{const n=new AudioWorkletNode(AC,'rr-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});const wg=AC.createGain();n.connect(wg);wg.connect(master);ENG.node=n;ENG.wg=wg}).catch(()=>{});
   }else{
   const shaper=AC.createWaveShaper(),cur=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cur[i]=Math.tanh(x*1.5)}shaper.curve=cur;
   const lp=AC.createBiquadFilter();lp.type='lowpass';lp.Q.value=.8;lp.frequency.value=600;
@@ -709,8 +709,11 @@ function updateEngine(dt,up,vs){
   const f=ENG.rpm/60*E.fire/2;   // firing frequency
   const on=sel.sound!=='off'&&!paused&&running;
   if(!ENG.o1){ // real-engine synth (AudioWorklet)
-    if(ENG.node){const P=ENGPROF[CARS[sel.car].id]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
-    engG.gain.setTargetAtTime((on&&ENG.node)?.34:0,t,.05);
+    const cid=CARS[sel.car].id,K=KIT[cid];if(KITS[cid]&&!K)kitLoad(cid);const useK=!!(K&&K.bufs);
+    if(useK){if(!SE||SE.id!==cid)seBuild(cid);seUpdate(dt,up,E)}else if(SE)seStop();
+    if(ENG.wg)ENG.wg.gain.setTargetAtTime(useK?0:1,t,.05);
+    if(ENG.node){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
+    engG.gain.setTargetAtTime((on&&(ENG.node||useK))?.34:0,t,.05);
     ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
     return}
   ENG.o1.o.frequency.setTargetAtTime(f,t,.03);ENG.o2.o.frequency.setTargetAtTime(f/2,t,.03);ENG.o3.o.frequency.setTargetAtTime(f*2,t,.03);ENG.o4.o.frequency.setTargetAtTime(f*1.007,t,.03);
@@ -720,6 +723,60 @@ function updateEngine(dt,up,vs){
   engG.gain.setTargetAtTime(on?(.045+(up?.035:0)+frac*.02)*(E.fire===1?.7:1):0,t,.05);
   ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
 }
+/* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
+   Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
+   Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
+const KITS={muscle:{f:'sons/v1/muscle',sc:1,bang:1},gt:{f:'sons/v1/gt',turbo:1,bang:1},ita:{f:'sons/v1/ita',turbo:.9,bang:1},hatch:{f:'sons/v1/hatch',turbo:.8,bang:.5}};
+const KIT={};let SE=null;
+function kitLoad(id){if(KIT[id]||!KITS[id]||!AC)return;KIT[id]={loading:1};
+  Promise.all([fetch(KITS[id].f+'.json').then(r=>r.json()),fetch(KITS[id].f+'.mp3').then(r=>r.arrayBuffer())])
+  .then(([m,ab])=>new Promise((ok,no)=>AC.decodeAudioData(ab,ok,no)).then(b=>{
+    const d=b.getChannelData(0),sr=b.sampleRate;let mk=Math.round(m.marcador*sr);for(let i=0,L=Math.min(d.length,sr*.3);i<L;i++)if(Math.abs(d[i])>.25){mk=i;break}
+    const off=mk-Math.round(m.marcador*sr),n=Math.round(m.loop*sr),bufs=[];
+    for(let p=0;p<m.pontos.length;p++){const pr=[];for(let k=0;k<2;k++){const s=Math.max(0,Math.round(m.inicio[p*2+k]*sr)+off),nb=AC.createBuffer(1,n,sr);nb.getChannelData(0).set(d.subarray(s,s+n));pr.push(nb)}bufs.push(pr)}
+    KIT[id]={m,bufs}}))
+  .catch(()=>{KIT[id]={fail:1}})}
+function seNoise(){if(!seNoise.b){const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;seNoise.b=b}return seNoise.b}
+function seBuild(id){seStop();const K=KIT[id],C=KITS[id],t=AC.currentTime;
+  if(!seBuild.lim){const sh=AC.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=(i/1023.5-1)*1.5;cv[i]=Math.tanh(x*1.2)/Math.tanh(1.2)}sh.curve=cv;const pre=AC.createGain();pre.gain.value=1/1.5;pre.connect(sh);sh.connect(engG);seBuild.lim=pre}
+  const bus=AC.createGain();bus.gain.value=0;bus.gain.setTargetAtTime(1,t,.08);bus.connect(seBuild.lim);
+  const v=K.bufs.map(pr=>pr.map(b=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(bus);s.start(t,Math.random()*b.duration);return{s,g}}));
+  const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,er:K.m.pontos[0]};
+  const osc=(type,g)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=type;gg.gain.value=0;o.connect(gg);gg.connect(bus);o.start();S.src.push(o);return{o,g:gg}};
+  const noise=(fc,Q)=>{const s=AC.createBufferSource();s.buffer=seNoise();s.loop=true;s.playbackRate.value=.9+Math.random()*.2;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=fc;f.Q.value=Q;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();S.src.push(s);return{g}};
+  if(C.turbo){S.tw=osc('sine');S.tw2=osc('sine');S.tn=noise(5200,.8)}
+  if(C.sc){const w=AC.createPeriodicWave(new Float32Array([0,1,.5,0]),new Float32Array([0,0,0,.25]));S.sw=osc('sine');S.sw.o.setPeriodicWave(w);S.sw2=osc('sine');S.sn=noise(3500,.7)}
+  SE=S}
+function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{S.v.forEach(p=>p.forEach(x=>x.s.stop()));S.src.forEach(x=>x.stop());S.bus.disconnect()}catch(e){}},400);SE=null}
+function seBiq(type,fc,Q){const sr=AC.sampleRate,w=2*Math.PI*fc/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
+  const f=type==='lp'?{b0:(1-c)/2/a0,b1:(1-c)/a0,b2:(1-c)/2/a0}:{b0:al/a0,b1:0,b2:-al/a0};Object.assign(f,{a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0});
+  return x=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}}
+function seBang(when,forte,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.09+.08*forte)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
+  const fb=55+Math.random()*40,tb=.025+.03*forte,tc=.006+Math.random()*.014,lp=seBiq('lp',1800+Math.random()*2700,.7071);
+  for(let i=0;i<n;i++){const k=i/sr;d[i]=(.9*Math.sin(2*Math.PI*fb*k)*Math.exp(-k/tb)+1.4*lp((Math.random()*2-1)*1.73)*Math.exp(-k/tc))*(.35+.65*forte)*(i<30?i/30:1)*.55*lvl}
+  const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start(when)}
+function seBlow(p,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.25+.35*p)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0),A=seBiq('bp',2400,.45),B=seBiq('bp',6600,.95),tau=.12*(.6+p);
+  for(let i=0;i<n;i++){const k=i/sr;let e=Math.exp(-k/tau);if(k<.01)e*=k/.01;d[i]=.22*p*lvl*(A((Math.random()*2-1)*1.73)+.5*B((Math.random()*2-1)*1.73))*e*(p>.7?1+.35*Math.sin(2*Math.PI*28*k):1)}
+  const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start()}
+function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
+  const fr=Math.max(0,Math.min(1.03,(ENG.rpm-E.idle)/(E.red-E.idle)));
+  const er=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*(m.redline*.97-m.idle)));S.er=er;
+  const on=up&&ENG.shiftT<=0?1:0;S.load+=(on-S.load)*Math.min(1,dt*(on?14:9));
+  let i=0;while(i<P.length-2&&er>P[i+1])i++;const x=Math.max(0,Math.min(1,Math.log(er/P[i])/Math.log(P[i+1]/P[i])));
+  for(let j=0;j<P.length;j++){const w=j===i?Math.cos(x*Math.PI/2):j===i+1?Math.sin(x*Math.PI/2):0,r=er/P[j];
+    for(let k=0;k<2;k++){const V=S.v[j][k],g=w*(k?(1-S.load)*.62:S.load)*.8;V.g.gain.setTargetAtTime(g,t,.03);if(w>0||V.r==null||Math.abs(V.r-r)>.01){V.s.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,r)),t,.02);V.r=r}}}
+  const g=er/m.redline;
+  if(C.turbo){const carga=Math.max(0,Math.min(1,(g-.3)/.5))*on;S.boost+=(carga-S.boost)*(1-Math.exp(-dt/(carga>S.boost?.7:.12)));
+    const f=1800+6500*S.boost*Math.max(.2,Math.min(1,g));S.tw.o.frequency.setTargetAtTime(f,t,.02);S.tw2.o.frequency.setTargetAtTime(f*2,t,.02);
+    S.tw.g.gain.setTargetAtTime(.05*C.turbo*Math.pow(S.boost,1.6),t,.03);S.tw2.g.gain.setTargetAtTime(.0175*C.turbo*Math.pow(S.boost,1.6),t,.03);S.tn.g.gain.setTargetAtTime(.05*C.turbo*Math.pow(S.boost,2)*1.1,t,.03)}
+  if(C.sc){S.thr+=(on-S.thr)*(1-Math.exp(-dt/(on>S.thr?.08:.25)));const f=er/60*28,a=.085*C.sc*Math.pow(Math.max(.1,Math.min(1,g)),1.3)*(.35+.65*S.thr);
+    S.sw.o.frequency.setTargetAtTime(f,t,.02);S.sw2.o.frequency.setTargetAtTime(f/2,t,.02);S.sw.g.gain.setTargetAtTime(a,t,.03);S.sw2.g.gain.setTargetAtTime(a*.2,t,.03);S.sn.g.gain.setTargetAtTime(a*.3,t,.03)}
+  if(S.prevOn&&!on){ // lifting off or shifting
+    if(C.turbo&&S.boost>.35)seBlow(S.boost,C.turbo);
+    if(C.bang&&g>=.45){const shift=ENG.shiftT>0,q=shift?2+(Math.random()*2|0):4+(Math.random()*5|0);let w=t+.02+Math.random()*.04;
+      for(let k=0;k<q;k++){seBang(w,k<2?.5+Math.random()*.5:.2+Math.random()*.5,C.bang);w+=.04+Math.random()*.12}}}
+  if(C.bang&&!on&&g>.4){S.popT-=dt;if(S.popT<=0){S.popT=.06+Math.random()*.14;if(Math.random()<.55)seBang(t,(.1+Math.random()*.35)*g,C.bang)}}
+  S.prevOn=on}
 function beep(f,d,v=.15){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function crash(v){crashes++;if(!AC)return;try{const n=AC.sampleRate*.25,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=900;g.gain.value=Math.min(.25,.05+v*.015);s.buffer=b;s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
 let msgT=0;function flash(t,s=2){const m=$('msg');m.textContent=t;m.style.opacity=1;msgT=s}
@@ -1335,7 +1392,7 @@ $('resume').onclick=()=>{audioInit();applyCtl();showGame()};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 view('vHome');drawMenu();applyCtl();
 MAP=buildMap(demoCity());placeCenter();
-window.__game={get eng(){return ENG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
+window.__game={get eng(){return ENG},get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
 }
 </script>
 </body>

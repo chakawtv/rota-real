@@ -1,0 +1,23 @@
+name: Testar site publicado
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [tests/live.js, .github/workflows/teste-live.yml]
+permissions:
+  contents: write
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i puppeteer@23
+      - run: node tests/live.js
+      - run: |
+          git config user.name "rota-real-bot"; git config user.email "rota-real-bot@users.noreply.github.com"
+          git checkout --orphan teste-resultados
+          git rm -rfq --cached .
+          git add -f resultados
+          git commit -qm "Resultados do teste ao vivo"
+          git push -f origin teste-resultados

@@ -150,14 +150,19 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <div class="row"><button class="big here" data-here="1">📍 Daqui</button><input type="text" id="from" placeholder="ou escreva um endereço"></div>
       <h3>Para onde vamos?</h3>
       <div class="row"><input type="text" id="to" placeholder="Ex.: Praça da Liberdade, BH"></div>
+      <h3>Tamanho de cada etapa</h3>
+      <div class="row" id="stages2"></div>
+      <p class="hint">Viagem mais longa que isso vira várias etapas, com teletransporte no meio.</p>
       <button class="go" id="start">Bora! 🚗</button>
     </section>
     <!-- FREE -->
     <section id="vFree" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Passear por aqui</h2></div>
-      <p class="hint">Dirija à vontade nas ruas de verdade, 5 km para cada lado.</p>
+      <p class="hint">Dirija à vontade nas ruas de verdade. Escolha o tamanho do mapa.</p>
       <h3>Onde?</h3>
       <div class="row"><button class="big here" data-here="1">📍 Onde eu estou</button><input type="text" id="freeAt" placeholder="ou escreva um lugar"></div>
+      <h3>Quanto de mapa?</h3>
+      <div class="row" id="areas"></div>
       <button class="go" id="free">Bora passear! 🚗</button>
     </section>
     <!-- SAVED -->
@@ -360,7 +365,7 @@ function overpassQ(line,R,RB){
 async function overpass(q,label,kind){
   // progress: the server first thinks (no bytes yet), then streams; we know roughly how big each kind of map was last time
   // never goes backwards; content-length is the zipped size, so only trust it when the bytes fit inside it
-  const exp=store.get('mb_'+kind,kind==='free'?14e6:4e6);let p=2,got0=false,t,tries=0;
+  const exp=store.get('mb_'+kind,kind==='stage'?4e6:14e6*(+kind.slice(4)||10)/10);let p=2,got0=false,t,tries=0;
   const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),p);
   const up=v=>{if(v>p){p=v;show()}};
   if(label){show();t=setInterval(()=>{if(!got0)up(Math.min(95,p+(Math.max(40,p+2)-p)*0.04))},400)}
@@ -394,7 +399,7 @@ async function loadStage(line,label){
   return raw;
 }
 async function loadArea(lat,lon,label){
-  const js=await overpass(overpassQ([[lat,lon]],5000,1200),label,'free');return fromOverpass(js,lat,lon,'');
+  const R=sel.area*500;const js=await overpass(overpassQ([[lat,lon]],R,Math.min(1200,R)),label,'free'+sel.area);return fromOverpass(js,lat,lon,'');
 }
 
 /* ================= satellite tiles ================= */
@@ -437,7 +442,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
+let sel={stage:store.get('stage',10),area:store.get('area',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -973,7 +978,7 @@ async function playSaved(id){
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
 function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look2':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl()})}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look2':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl();if(key==='stage'){opts($('stages'),list,key);opts($('stages2'),list,key)}})}
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
   const id=CARS[sel.car].id,k=id==='kart'?150:105;g.translate(280,130);g.scale(k,k);drawCarBody(g,id);
@@ -981,7 +986,7 @@ function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0
 $('carPrev').onclick=()=>{sel.car=(sel.car+CARS.length-1)%CARS.length;store.set('car2',sel.car);drawShow()};
 $('carNext').onclick=()=>{sel.car=(sel.car+1)%CARS.length;store.set('car2',sel.car);drawShow()};
 function drawMenu(){
-  opts($('stages'),[2,5,10].map(k=>({id:k,n:k+' km'})),'stage');
+  opts($('stages'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('stages2'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
   opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
@@ -1019,7 +1024,7 @@ $('free').onclick=async()=>{
   if(!fromQ){say('Toque em "📍 Onde eu estou" ou escreva um lugar.');return}
   $('free').disabled=true;
   try{await prepLook();say('Procurando o lugar…');const A=fromQ==='__here'?origin:await geocode(fromQ);const raw=await loadArea(A.lat,A.lon,'Baixando o mapa');raw.name=A.name;
-    DB.put({id:'free_'+A.lat.toFixed(3)+'_'+A.lon.toFixed(3),kind:'free',name:fromQ==='__here'?'Perto de mim ('+new Date().toLocaleDateString('pt-BR')+')':A.name,date:Date.now(),raw});
+    DB.put({id:'free_'+sel.area+'_'+A.lat.toFixed(3)+'_'+A.lon.toFixed(3),kind:'free',name:(fromQ==='__here'?'Perto de mim ('+new Date().toLocaleDateString('pt-BR')+')':A.name)+' · '+sel.area+' km',date:Date.now(),raw});
     trip=null;fines=0;MAP=buildMap(raw);placeNear(0,0);showGame();flash('Passeio livre',1.5);say('')}
   catch(e){say('Não deu: '+blocked(e)+'.')}
   $('free').disabled=false;

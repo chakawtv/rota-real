@@ -377,7 +377,7 @@ function drawTiles(c,cx,cy,vr){
 
 /* ================= state ================= */
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
-const CARS=[{id:'hyper',L:4.5,W:2.1,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.5,W:2.0,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.6,W:2.0,max:30,turn:2.6,grip:11,mini:'#c9ced6'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
+const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
 let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
@@ -602,37 +602,58 @@ function drawCarBody(c,id){
     c.fillStyle='#bfe6ff';ell(c,-.06,0,.1,.18);c.fill();                   // visor
     c.fillStyle='#444';c.fillRect(.3,-.06,.3,.12);                         // steering
     return}
-  for(const[wx,wy]of[[L*.3,-W/2+.05],[L*.3,W/2-.05],[-L*.3,-W/2+.05],[-L*.3,W/2-.05]])wheel(c,wx,wy,.75,.32);
-  c.strokeStyle=ol;c.lineWidth=.12;
-  if(id==='hyper'){
-    // long rounded body, two-tone with the signature curved side line
-    c.fillStyle='#1d3f8f';c.beginPath();c.moveTo(L/2,-W/2+.45);c.quadraticCurveTo(L/2,-W/2,L/2-.6,-W/2);c.lineTo(-L/2+.35,-W/2);c.quadraticCurveTo(-L/2,-W/2,-L/2,-W/2+.35);c.lineTo(-L/2,W/2-.35);c.quadraticCurveTo(-L/2,W/2,-L/2+.35,W/2);c.lineTo(L/2-.6,W/2);c.quadraticCurveTo(L/2,W/2,L/2,W/2-.45);c.closePath();c.fill();c.stroke();
-    c.fillStyle='#7fb2ff';c.beginPath();c.moveTo(L/2-.1,-W/2+.35);c.quadraticCurveTo(.2,-W/2+.05,-.4,-W/2+.25);c.quadraticCurveTo(.2,-W/2+.55,L/2-.1,-W/2+.75);c.fill();
-    c.beginPath();c.moveTo(L/2-.1,W/2-.35);c.quadraticCurveTo(.2,W/2-.05,-.4,W/2-.25);c.quadraticCurveTo(.2,W/2-.55,L/2-.1,W/2-.75);c.fill();
-    c.fillStyle='#bfe6ff';rr(c,-.45,-.62,1.5,1.24,.5);c.fill();c.stroke();
-    c.fillStyle='#1d3f8f';rr(c,-.15,-.48,.85,.96,.35);c.fill();
-    c.strokeStyle='#9cc3ff';c.lineWidth=.08;c.beginPath();c.moveTo(-.6,0);c.lineTo(-L/2+.3,0);c.stroke();          // centre fin
-    c.fillStyle='#d9dde6';ell(c,L/2-.12,0,.12,.28);c.fill();                                                     // front grille
-    c.fillStyle='#222';c.fillRect(-L/2+.05,-W/2+.4,.25,W-.8);
-    lights(c,L,W,'#e8f4ff',brake);return}
-  if(id==='ita'){
-    c.fillStyle='#d01818';c.beginPath();c.moveTo(L/2,-.45);c.quadraticCurveTo(L/2,-W/2+.1,L/2-.9,-W/2);c.lineTo(-L/2+.3,-W/2);c.quadraticCurveTo(-L/2,-W/2,-L/2,-W/2+.3);c.lineTo(-L/2,W/2-.3);c.quadraticCurveTo(-L/2,W/2,-L/2+.3,W/2);c.lineTo(L/2-.9,W/2);c.quadraticCurveTo(L/2,W/2-.1,L/2,.45);c.closePath();c.fill();c.stroke();
-    c.fillStyle='#ff5a4a';rr(c,.6,-.55,1.3,1.1,.45);c.fill();                                 // hood highlight
-    c.fillStyle='#bfe6ff';rr(c,-.35,-.6,1.05,1.2,.4);c.fill();c.stroke();
-    c.fillStyle='#d01818';rr(c,-.15,-.45,.6,.9,.25);c.fill();
-    c.fillStyle='#222';for(let k=0;k<4;k++)c.fillRect(-1.55+k*.22,-.4,.1,.8);                  // engine louvres
-    c.fillStyle='#1a1a1a';ell(c,-.55,-W/2+.15,.4,.12);c.fill();ell(c,-.55,W/2-.15,.4,.12);c.fill();   // side intakes
-    c.fillStyle='#ffd400';c.fillRect(1.0,-.06,.6,.12);                                         // stripe
-    lights(c,L,W,'#fff6c8',brake);return}
-  if(id==='gt'){
-    c.fillStyle='#c9ced6';rr(c,-L/2,-W/2,L,W,.45);c.fill();c.stroke();
-    c.fillStyle='#aeb4be';rr(c,.9,-.7,1.2,1.4,.3);c.fill();
-    c.fillStyle='#3a3f48';c.fillRect(1.3,-.35,.45,.18);c.fillRect(1.3,.17,.45,.18);           // hood vents
-    c.fillStyle='#bfe6ff';rr(c,-.6,-.68,1.5,1.36,.3);c.fill();c.stroke();
-    c.fillStyle='#c9ced6';rr(c,-.35,-.55,.95,1.1,.2);c.fill();
-    c.fillStyle='#23262d';rr(c,-L/2+.05,-W/2-.08,.42,W+.16,.08);c.fill();                       // big rear wing
-    c.fillStyle='#ff3030';for(const yy of[-.7,-.4,.4,.7]){ell(c,-L/2+.02,yy,.06,.1);c.fill()}      // round taillights
-    lights(c,L,W,'#e8f4ff',keys.down?'#ff3030':'#ff3030');return}
+  const H=W/2;
+  const path=(pts)=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath()};
+  const mirror=pts=>[...pts,...pts.slice().reverse().map(([x,y])=>[x,-y])];
+  if(id==='hyper'){ // rounded two-tone hypercar with horseshoe grille and twin roof scoops
+    for(const[wx,wy]of[[1.35,-H+.02],[1.35,H-.02],[-1.35,-H+.02],[-1.35,H-.02]])wheel(c,wx,wy,.8,.34);
+    c.fillStyle='#1a2233';c.strokeStyle=ol;c.lineWidth=.1;
+    c.beginPath();c.moveTo(L/2-.05,0);c.bezierCurveTo(L/2,-.6,L/2-.25,-H,L/2-.9,-H);c.lineTo(-L/2+.5,-H);c.bezierCurveTo(-L/2+.1,-H,-L/2,-H+.3,-L/2,-.6);c.lineTo(-L/2,.6);c.bezierCurveTo(-L/2,H-.3,-L/2+.1,H,-L/2+.5,H);c.lineTo(L/2-.9,H);c.bezierCurveTo(L/2-.25,H,L/2,.6,L/2-.05,0);c.fill();c.stroke();
+    // light front half (the classic two-tone split) with the big C-curve on the sides
+    c.fillStyle='#2e6fd8';c.beginPath();c.moveTo(L/2-.05,0);c.bezierCurveTo(L/2,-.6,L/2-.25,-H,L/2-.9,-H);c.lineTo(.15,-H);c.bezierCurveTo(-.25,-H+.25,-.25,-.55,.25,-.5);c.lineTo(.25,.5);c.bezierCurveTo(-.25,.55,-.25,H-.25,.15,H);c.lineTo(L/2-.9,H);c.bezierCurveTo(L/2-.25,H,L/2,.6,L/2-.05,0);c.fill();
+    c.strokeStyle='#c8d2e0';c.lineWidth=.07;c.beginPath();c.moveTo(.15,-H+.02);c.bezierCurveTo(-.3,-H+.3,-.35,-.6,.2,-.52);c.moveTo(.15,H-.02);c.bezierCurveTo(-.3,H-.3,-.35,.6,.2,.52);c.stroke();
+    c.fillStyle='#4f8af0';path([[1.95,-.45],[1.2,-.6],[1.2,.6],[1.95,.45]]);c.fill();                       // hood
+    c.fillStyle='#0c1220';c.beginPath();c.moveTo(L/2-.12,-.16);c.quadraticCurveTo(L/2-.38,0,L/2-.12,.16);c.quadraticCurveTo(L/2+.02,0,L/2-.12,-.16);c.fill(); // horseshoe grille
+    c.strokeStyle='#d8dde6';c.lineWidth=.05;c.stroke();
+    c.fillStyle='#bfe6ff';c.beginPath();c.moveTo(1.15,-.62);c.quadraticCurveTo(1.25,0,1.15,.62);c.lineTo(-.35,.55);c.quadraticCurveTo(-.45,0,-.35,-.55);c.closePath();c.fill();c.strokeStyle=ol;c.lineWidth=.08;c.stroke();
+    c.fillStyle='#1a2233';path([[.55,-.48],[-.25,-.45],[-.25,.45],[.55,.48]]);c.fill();                       // roof
+    c.fillStyle='#0c1220';for(const yy of[-.26,.26]){rr(c,-.95,yy-.14,.55,.28,.1);c.fill()}               // twin roof scoops
+    c.fillStyle='#38404f';rr(c,-1.9,-.55,.65,1.1,.15);c.fill();c.fillStyle='#222';for(let k=0;k<5;k++)c.fillRect(-1.85+k*.12,-.5,.05,1);   // engine mesh
+    c.fillStyle='#d8dde6';rr(c,-L/2-.02,-.18,.14,.36,.06);c.fill();                                         // centre exhaust
+    c.fillStyle='#e8f4ff';c.beginPath();c.ellipse(L/2-.45,-H+.32,.28,.12,-.5,0,7);c.ellipse(L/2-.45,H-.32,.28,.12,.5,0,7);c.fill();
+    c.fillStyle=brake;c.fillRect(-L/2+.02,-H+.22,.1,.55);c.fillRect(-L/2+.02,H-.77,.1,.55);
+    return}
+  if(id==='ita'){ // low wedge 80s supercar: flat nose, NACA ducts, louvred engine cover, wide rear wing
+    for(const[wx,wy]of[[1.35,-H+.03],[1.35,H-.03],[-1.3,-H+.0],[-1.3,H-.0]])wheel(c,wx,wy,.75,wy<0?.36:.36);
+    c.fillStyle='#d4101a';c.strokeStyle=ol;c.lineWidth=.1;
+    path(mirror([[L/2,-.35],[L/2-.18,-H+.12],[L/2-.55,-H],[.2,-H+.02],[-.6,-H],[-L/2+.15,-H],[-L/2,-H+.15],[-L/2,0]].map(([x,y])=>[x,y]).slice(0,-1)));c.fill();c.stroke();
+    c.fillStyle='#e63b33';path([[L/2-.1,-.5],[1.0,-.62],[1.0,.62],[L/2-.1,.5]]);c.fill();                   // flat hood
+    c.fillStyle='#7a0a10';for(const yy of[-.3,.3])path([[1.75,yy-.08],[1.3,yy-.13],[1.3,yy+.13],[1.75,yy+.08]]),c.fill();   // NACA ducts
+    c.fillStyle='#ffe9a8';c.fillRect(L/2-.08,-H+.2,.08,.5);c.fillRect(L/2-.08,H-.7,.08,.5);                   // slim front lights
+    c.fillStyle='#bfe6ff';path([[.95,-.66],[.95,.66],[.2,.58],[.2,-.58]]);c.fill();c.strokeStyle=ol;c.lineWidth=.07;c.stroke();
+    c.fillStyle='#c4141c';path([[.2,-.56],[-.35,-.56],[-.35,.56],[.2,.56]]);c.fill();                      // roof
+    c.fillStyle='rgba(200,220,235,.55)';path([[-.35,-.62],[-1.75,-.55],[-1.75,.55],[-.35,.62]]);c.fill();  // clear engine cover
+    c.fillStyle='#5a1014';for(let k=0;k<7;k++)c.fillRect(-.5-k*.18,-.5,.07,1);                               // louvres
+    c.fillStyle='#1a1a1a';for(const yy of[-H+.12,H-.12])ell(c,-.25,yy,.45,.09),c.fill();                       // side scoops
+    c.fillStyle='#a30c14';rr(c,-L/2-.08,-H-.02,.32,W+.04,.06);c.fill();c.strokeStyle=ol;c.lineWidth=.06;c.stroke(); // full-width wing
+    c.fillStyle='#fff';c.fillRect(.95,-.12,1.2,.06);c.fillRect(.95,.06,1.2,.06);                                                          // little difference: thin white stripe
+    c.fillStyle=brake;for(const yy of[-.6,-.35,.35,.6]){ell(c,-L/2+.27,yy,.05,.08);c.fill()}
+    return}
+  if(id==='gt'){ // boxy early-90s Japanese coupé: square lines, hood vent, body-colour wing, four round taillights
+    for(const[wx,wy]of[[1.3,-H+.04],[1.3,H-.04],[-1.3,-H+.04],[-1.3,H-.04]])wheel(c,wx,wy,.72,.32);
+    c.fillStyle='#4a5563';c.strokeStyle=ol;c.lineWidth=.1;rr(c,-L/2,-H,L,W,.28);c.fill();c.stroke();
+    c.fillStyle='#566272';rr(c,.85,-.78,1.3,1.56,.15);c.fill();                                            // hood panel
+    c.fillStyle='#262c34';rr(c,1.35,-.28,.42,.56,.08);c.fill();c.fillStyle='#3d4550';for(let k=0;k<3;k++)c.fillRect(1.4+k*.13,-.24,.06,.48); // hood vent
+    c.fillStyle='#e8f4ff';c.fillRect(L/2-.1,-H+.15,.1,.55);c.fillRect(L/2-.1,H-.7,.1,.55);c.fillStyle='#ffa23a';c.fillRect(L/2-.1,-H+.05,.1,.1);c.fillRect(L/2-.1,H-.15,.1,.1);
+    c.fillStyle='#1a1d22';c.fillRect(L/2-.04,-.35,.04,.7);                                                    // grille slot
+    c.fillStyle='#bfe6ff';path([[.8,-.74],[.8,.74],[.2,.68],[.2,-.68]]);c.fill();c.strokeStyle=ol;c.lineWidth=.07;c.stroke();
+    c.fillStyle='#525e6d';rr(c,-.78,-.68,.98,1.36,.08);c.fill();c.strokeStyle='#39424d';c.lineWidth=.05;c.stroke();
+    c.fillStyle='#bfe6ff';path([[-.78,-.64],[-.78,.64],[-1.2,.58],[-1.2,-.58]]);c.fill();c.strokeStyle=ol;c.lineWidth=.06;c.stroke();
+    c.fillStyle='#434d5a';for(const yy of[-H,H-.12])c.fillRect(-1.75,yy,.9,.12),c.fillRect(.95,yy,.75,.12);                    // rear window
+    c.fillStyle='#22262d';for(const yy of[-H-.06,H-.06])c.fillRect(.7,yy,.25,.12);                            // mirrors
+    c.fillStyle='#3e4855';rr(c,-L/2+.05,-H+.1,.28,W-.2,.06);c.fill();c.strokeStyle='#22262d';c.lineWidth=.05;c.stroke();   // wing
+    c.fillStyle=keys.down?'#ff3030':'#e0282e';for(const yy of[-.72,-.45,.45,.72]){c.beginPath();c.arc(-L/2+.04,yy,.11,0,7);c.fill()}  // 4 round lights
+    return}
 }
 function drawCar(c,x,y,a){c.save();c.translate(x,y);c.rotate(a);if(CARS[sel.car].id==="kart")c.scale(1.35,1.35);drawCarBody(c,CARS[sel.car].id);
   if(keys.left||keys.right){if(Math.floor(performance.now()/300)%2){const C=CARS[sel.car];c.fillStyle='#ffb400';const yy=keys.left?-C.W/2+.12:C.W/2-.12;ell(c,C.L/2-.5,yy,.18,.12);c.fill();ell(c,-C.L/2+.4,yy,.18,.12);c.fill()}}
@@ -826,8 +847,8 @@ function drawMenu(){
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
   opts($('ctls'),[{id:'arrows',n:'Setas'},{id:'wheel',n:'Volante'},{id:'tilt',n:'Inclinar o celular'}],'ctl');$('ctls').querySelectorAll('button').forEach(b=>b.addEventListener('click',applyCtl));
-  $('cars').innerHTML=CARS.map((c,i)=>`<button class="carb${sel.car===i?' sel':''}" data-v="${i}" aria-label="Carro ${i+1}"><canvas width="160" height="96"></canvas></button>`).join('');
-  $('cars').querySelectorAll('button').forEach((b,i)=>{const cv2=b.querySelector('canvas'),g=cv2.getContext('2d');g.translate(80,48);g.scale(CARS[i].id==="kart"?38:30,CARS[i].id==="kart"?38:30);drawCarBody(g,CARS[i].id);
+  $('cars').innerHTML=CARS.map((c,i)=>`<button class="carb${sel.car===i?' sel':''}" data-v="${i}" aria-label="Carro ${i+1}"><canvas width="320" height="192"></canvas></button>`).join('');
+  $('cars').querySelectorAll('button').forEach((b,i)=>{const cv2=b.querySelector('canvas'),g=cv2.getContext('2d');g.translate(160,96);g.scale(CARS[i].id==="kart"?76:62,CARS[i].id==="kart"?76:62);drawCarBody(g,CARS[i].id);
     b.onclick=()=>{sel.car=i;store.set('car2',i);drawMenu()}});
 }
 $('from').value=store.get('from','');$('to').value=store.get('to','');

@@ -162,11 +162,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Ir para um lugar</h2></div>
       <h3>De onde você sai?</h3>
       <div class="row"><button class="big here" data-here="1">📍 Daqui</button><input type="text" id="from" placeholder="ou escreva um endereço"></div>
-      <h3>Para onde vamos?</h3>
+      <h3>Para onde vamos? <small style="font-weight:500;opacity:.6">(até 100 km)</small></h3>
       <div class="row"><input type="text" id="to" placeholder="Ex.: Praça da Liberdade, BH"></div>
-      <h3>Tamanho de cada etapa</h3>
-      <div class="row" id="stages2"></div>
-      <p class="hint">Viagem mais longa que isso vira várias etapas, com teletransporte no meio.</p>
       <h3>Quanto de mapa baixar em volta do caminho?</h3>
       <div class="row" id="wids"></div>
       <p class="hint">"Só o caminho" baixa só as ruas da rota, sem ruas a mais, e o carro não consegue sair dela. "Com bairro" mostra mais casas e ruas do lado.</p>
@@ -196,7 +193,6 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <h3>📷 Câmera</h3><div class="row" id="cams"></div>
       <h3>🗣️ Voz do GPS</h3><div class="row" id="voices"></div>
       <h3>🔊 Som do motor</h3><div class="row" id="sounds"></div>
-      <h3>🏁 Tamanho de cada etapa da viagem</h3><div class="row" id="stages"></div>
       <h3>🛰️ Satélite do Google (opcional)</h3>
       <div class="row"><input type="password" id="gkey" placeholder="Só para o satélite do Google"></div>
       <p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM.</p>
@@ -393,11 +389,12 @@ function overpassQ(line,R,RB){
   const ll=line.map(c=>c[0].toFixed(6)+','+c[1].toFixed(6)).join(',');
   return `[out:json][timeout:90][maxsize:200000000];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](around:${R},${ll});way["building"](around:${RB},${ll});way["leisure"~"park|garden|pitch"](around:${RB},${ll});way["natural"~"water|wood"](around:${RB},${ll});node["highway"~"traffic_signals|stop|give_way|crossing"](around:${R},${ll}););out geom;`;
 }
+let progMap=null;
 async function overpass(q,label,kind){
   // progress: the server first thinks (no bytes yet), then streams; we know roughly how big each kind of map was last time
   // never goes backwards; content-length is the zipped size, so only trust it when the bytes fit inside it
   const exp=store.get('mb_'+kind,kind.startsWith('stage')?4e6*(+kind.slice(5)||40)/300:14e6*(+kind.slice(4)||10)/10);let p=2,got0=false,t,tries=0;
-  const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),p);
+  const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),progMap?progMap(p):p);
   const up=v=>{if(v>p){p=v;show()}};
   if(label){show();t=setInterval(()=>{if(!got0)up(Math.min(95,p+(Math.max(40,p+2)-p)*0.04))},400)}
   const onBytes=(got,len)=>{got0=true;const tot=len&&got<=len?len:Math.max(exp,got*1.1);up(40+58*Math.min(1,got/tot))};
@@ -436,6 +433,19 @@ function onlyRoute(raw,D=10){
   raw.signs=raw.signs.filter(q=>dist(q.p[0],q.p[1])<=D+4);
   const near=pts=>pts.some(p=>dist(p[0],p[1])<=45);
   raw.bld=raw.bld.filter(b=>near(b.pts));raw.areas=raw.areas.filter(a=>near(a.pts));
+}
+/* whole route in one go: download in ~10 km pieces, join them, keep only the route */
+async function loadRoute(coords,label){
+  const parts=splitStages(coords,10000),lat0=coords[0][0],lon0=coords[0][1],seen=new Set(),els=[];
+  try{for(let i=0;i<parts.length;i++){
+    progMap=p=>(i*100+p)/parts.length;
+    const js=await overpass(overpassQ(thin(parts[i],150),30,50),label+(parts.length>1?' (parte '+(i+1)+' de '+parts.length+')':''),'stage0');
+    for(const e of js.elements||[]){const k=e.type+e.id;if(!seen.has(k)){seen.add(k);els.push(e)}}}}
+  finally{progMap=null}
+  const raw=fromOverpass({elements:els},lat0,lon0,'');
+  const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
+  raw.line=coords.map(c=>[(c[1]-lon0)*kx,-(c[0]-lat0)*ky]);
+  onlyRoute(raw);return raw;
 }
 async function loadStage(line,label){
   const lat0=line[0][0],lon0=line[0][1];
@@ -490,7 +500,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={stage:store.get('stage',10),area:store.get('area',10),wid:store.get('wid',0),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
+let sel={area:store.get('area',10),wid:store.get('wid',0),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -688,9 +698,10 @@ async function startTrip(fromQ,toQ){
   const B=await geocode(toQ);
   say('Calculando a rota…');
   const R=await osrm(A,B);
-  const stages=splitStages(R.coords,sel.stage*1000);
-  say(`Rota de ${fmtD(R.dist)} em ${stages.length} etapa${stages.length>1?'s':''}. Baixando a etapa 1…`);
-  const raw=await loadStage(stages[0],'Baixando o mapa');
+  if(R.dist>100000)throw new Error('o limite é 100 km, e essa rota tem '+fmtD(R.dist));
+  const whole=!sel.wid,stages=whole?[R.coords]:splitStages(R.coords,10000);
+  say(`Rota de ${fmtD(R.dist)}. Baixando o mapa…`);
+  const raw=whole?await loadRoute(R.coords,'Baixando o caminho'):await loadStage(stages[0],'Baixando o mapa');
   trip={from:A,to:B,dist:R.dist,stages,stageIdx:0,raws:[raw],driven:0,start:0,fines:0,dest:B.name};
   enterStage(0);
 }
@@ -1021,7 +1032,7 @@ requestAnimationFrame(frame);
   box.innerHTML='';
   for(const o of list){const b=document.createElement('button');const parts=o.display_name.split(',');
    const d=rf?hav(rf,[+o.lat,+o.lon]):null;
-   b.innerHTML='<b></b><small></small>';b.firstChild.textContent=parts.slice(0,2).join(',');b.lastChild.textContent=parts.slice(2,5).join(',')+(d!=null?' · '+fmtD(d):'');
+   b.innerHTML='<b></b><small></small>';b.firstChild.textContent=parts.slice(0,2).join(',');b.lastChild.textContent=parts.slice(2,5).join(',');
    b.onpointerdown=e=>{e.preventDefault();const t=parts.slice(0,2).join(',').trim();picked.set(t,o);inp.value=t;inp.dispatchEvent(new Event('input'));hide();store.set('lastll',[+o.lat,+o.lon])};
    box.appendChild(b)}
   const r=inp.getBoundingClientRect();box.style.left=r.left+'px';box.style.width=r.width+'px';
@@ -1087,7 +1098,7 @@ async function playSaved(id){
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
 function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look2':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl();if(key==='stage'){opts($('stages'),list,key);opts($('stages2'),list,key)}})}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look2':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl()})}
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
   const id=CARS[sel.car].id,k=id==='kart'?150:105;g.translate(280,130);g.scale(k,k);drawCarBody(g,id);
@@ -1095,7 +1106,7 @@ function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0
 $('carPrev').onclick=()=>{sel.car=(sel.car+CARS.length-1)%CARS.length;store.set('car2',sel.car);drawShow()};
 $('carNext').onclick=()=>{sel.car=(sel.car+1)%CARS.length;store.set('car2',sel.car);drawShow()};
 function drawMenu(){
-  opts($('stages'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('stages2'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,n:'Com bairro'}],'wid');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
+opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,n:'Com bairro'}],'wid');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
   opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');

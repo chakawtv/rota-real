@@ -32,11 +32,15 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #contra{top:calc(max(8px,env(safe-area-inset-top)) + 84px);left:50%;transform:translateX(-50%);background:#d11;color:#fff;font-weight:800;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0005;display:none;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.55}}
 #msg{top:32%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-weight:800;font-size:19px;opacity:0;transition:opacity .3s;text-align:center;max-width:86vw}
-#mini{top:calc(max(8px,env(safe-area-inset-top)) + 78px);left:10px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0005;position:fixed;z-index:2;pointer-events:none}
+#mini{top:calc(max(8px,env(safe-area-inset-top)) + 124px);left:10px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0005;position:fixed;z-index:2;pointer-events:none}
 #sug{position:fixed;z-index:60;background:#fff;border-radius:14px;box-shadow:0 8px 28px #0006;border:2px solid #e3dcc6;overflow:hidden;display:none;max-height:42vh;overflow-y:auto}
 #sug button{display:block;width:100%;text-align:left;padding:10px 14px;background:#fff;color:var(--ink);font-size:15px;font-weight:600;border-bottom:1px solid #eee6d2;line-height:1.25;border-radius:0}
 #sug button small{display:block;font-weight:500;opacity:.65;font-size:12px}
-#srchB{position:fixed;z-index:3;left:10px;top:calc(max(8px,env(safe-area-inset-top)) + 204px);width:48px;height:48px;border-radius:50%;background:#3d8bff;color:#fff;font-size:22px;box-shadow:0 3px 10px #0005;border:2px solid #fff;display:none}
+#fsB{position:fixed;z-index:3;left:10px;top:calc(max(8px,env(safe-area-inset-top)) + 56px);width:44px;height:44px;border-radius:12px;background:var(--panel);color:var(--ink);font-size:22px;font-weight:800;display:none;box-shadow:0 3px 10px #0004}
+#fsB.x{background:#d11;color:#fff}
+body.canfs.playing #fsB{display:block}
+#fsM{display:none}body.canfs #fsM{display:grid}
+#srchB{position:fixed;z-index:3;left:10px;top:calc(max(8px,env(safe-area-inset-top)) + 250px);width:48px;height:48px;border-radius:50%;background:#3d8bff;color:#fff;font-size:22px;box-shadow:0 3px 10px #0005;border:2px solid #fff;display:none}
 body.playing #srchB{display:block}
 #srch{position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:70px 14px 0}
 #srch.on{display:flex}
@@ -122,6 +126,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 <div id="attr">© OpenStreetMap</div>
 <div id="fade"></div>
 <button id="pause" aria-label="Menu">II</button>
+<button id="fsB" aria-label="Tela cheia">⛶</button>
 <button id="srchB" aria-label="Pesquisar endereço">🔍</button>
 <div id="srch"><div class="card"><h2 class="ttl">🔍 Para onde?</h2>
   <div class="row"><input type="text" id="srchQ" placeholder="Rua, número ou lugar" autocomplete="off"><button class="big" id="srchGo">Ir</button></div>
@@ -146,7 +151,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
   <div class="card">
     <!-- HOME -->
     <section id="vHome" class="view">
-      <div class="top"><h1>Rota <span>Real</span></h1><button class="setbtn" data-go="vSet" aria-label="Ajustes">⚙️ Ajustes</button></div>
+      <div class="top"><h1>Rota <span>Real</span></h1><button class="icon" id="fsM" aria-label="Tela cheia">⛶</button><button class="setbtn" data-go="vSet" aria-label="Ajustes">⚙️ Ajustes</button></div>
       <button class="go" id="resume" style="display:none">▶ Continuar dirigindo</button>
       <div class="show"><button class="nav" id="carPrev" aria-label="Carro anterior">‹</button><canvas id="carShow" width="560" height="260"></canvas><button class="nav" id="carNext" aria-label="Próximo carro">›</button></div>
       <div class="dots" id="carDots"></div>
@@ -1050,6 +1055,20 @@ function locate(){if(userLL||!navigator.geolocation)return;try{navigator.geoloca
   inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
   inp.addEventListener('focus',()=>{cur=inp;locate()});inp.addEventListener('blur',()=>setTimeout(hide,200))}
  addEventListener('resize',hide)}
+
+/* ================= fullscreen: button, X to leave, swipe up from the bottom edge to leave ================= */
+{const el=document.documentElement,can=!!(el.requestFullscreen||el.webkitRequestFullscreen);
+ if(can)document.body.classList.add('canfs');
+ const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+ const enter=()=>{const f=el.requestFullscreen||el.webkitRequestFullscreen;try{const p=f.call(el);if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+ const leave=()=>{const f=document.exitFullscreen||document.webkitExitFullscreen;try{const p=f.call(document);if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+ const sync=()=>{const on=isFS();for(const b of[$('fsB'),$('fsM')]){b.textContent=on?'✕':'⛶';b.classList.toggle('x',on);b.setAttribute('aria-label',on?'Sair da tela cheia':'Tela cheia')}};
+ for(const b of[$('fsB'),$('fsM')])b.onclick=()=>{isFS()?leave():enter()};
+ document.addEventListener('fullscreenchange',sync);document.addEventListener('webkitfullscreenchange',sync);
+ let sy=null;
+ addEventListener('touchstart',e=>{const t=e.touches[0];sy=isFS()&&e.touches.length===1&&t.clientY>innerHeight-24&&!e.target.closest('.k')?t.clientY:null},{passive:true});
+ addEventListener('touchmove',e=>{if(sy!=null&&sy-e.touches[0].clientY>70){sy=null;leave()}},{passive:true});
+ addEventListener('touchend',()=>{sy=null})}
 /* ================= input ================= */
 const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hand'};
 addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k=KM[e.code];if(k){keys[k]=true;e.preventDefault();audioInit()}

@@ -47,8 +47,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ped.gas{height:138px}.ped.brk{height:96px;width:86px}
 .ped.on{transform:scale(.94) perspective(300px) rotateX(18deg)}
 .ped.gas.on{box-shadow:0 0 0 4px rgba(80,220,120,.45),0 2px 8px #0006}.ped.brk.on{box-shadow:0 0 0 4px rgba(255,80,80,.45),0 2px 8px #0006}
-.k.hb{width:64px;height:64px;border-radius:50%;position:absolute;right:calc(100% - 86px);bottom:112px}
-.hb.on{box-shadow:0 0 0 4px rgba(255,190,40,.55),0 2px 8px #0006}
+.k.hb{width:84px;height:84px;border-radius:22px;position:absolute;right:calc(100% - 92px);bottom:112px}
+.hb.on{box-shadow:0 0 0 4px rgba(255,190,40,.55),0 2px 8px #0006}.hb .lbl{bottom:3px;color:#ffc83a}.hb svg{width:70%;height:60%;margin-top:-6px}
 #rgt{position:relative}
 .lbl{position:absolute;bottom:5px;left:0;right:0;font-size:10px;font-weight:800;letter-spacing:.5px;opacity:.85;text-align:center;pointer-events:none}
 #wheel{width:150px;height:150px;border-radius:50%;background:none;border:0;box-shadow:none;display:none}
@@ -99,7 +99,7 @@ input[type=text],input[type=password]{font:inherit;font-size:17px;padding:12px 1
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 #fade{position:fixed;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;font-weight:800;font-size:24px;color:var(--ink);text-align:center;padding:20px}
 @media(hover:hover) and (pointer:fine){#pad{display:none}#spd{bottom:24px}}
-@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:84px;width:54px;height:54px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
+@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:84px;width:66px;height:66px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
 </style>
 </head>
 <body>
@@ -121,7 +121,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <div class="k" id="tiltI">📱 Incline</div>
   </div>
   <div class="g" id="rgt">
-    <button class="k hb" data-k="hand" aria-label="Freio de mão"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="#ffc83a" stroke-width="2.2"/><path d="M5 6.5a9.5 9.5 0 0 0 0 11M19 6.5a9.5 9.5 0 0 1 0 11" fill="none" stroke="#ffc83a" stroke-width="2.2" stroke-linecap="round"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="800" fill="#ffc83a" font-family="sans-serif">P</text></svg></button>
+    <button class="k hb" data-k="hand" aria-label="Freio de mão"><svg viewBox="0 0 48 48"><rect x="6" y="30" width="36" height="12" rx="5" fill="#1b1f25" stroke="#ffc83a" stroke-width="2"/><path d="M14 33h20M14 39h20" stroke="#5b6270" stroke-width="2" stroke-linecap="round"/><path d="M13 30 L33 10" stroke="#ff4d4d" stroke-width="6" stroke-linecap="round"/><path d="M13 30 L33 10" stroke="#ffd0d0" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><circle cx="35" cy="8" r="5" fill="#ffc83a" stroke="#1b1f25" stroke-width="1.5"/><text x="35" y="11" text-anchor="middle" font-size="8" font-weight="900" fill="#1b1f25">P</text></svg><span class="lbl">MÃO</span></button>
     <button class="k ped brk" data-k="down" aria-label="Freio e ré"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#ff5050"/></svg><span class="lbl">FREIO</span></button>
     <button class="k ped gas" data-k="up" aria-label="Acelerar"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#3fe07a"/></svg><span class="lbl">ACELERA</span></button>
   </div>
@@ -584,7 +584,7 @@ function stepCar(dt){
   if(up)vf+=(vf<0?14:(vf<maxF?8.5*(1-vf/(maxF*1.05)):0))*dt*1.4;
   if(down)vf-=(vf>0.5?20:6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
-  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),6*dt);
+  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
   if(!hand||Math.abs(vf)>.3)vf-=9.8*Math.max(-.3,Math.min(.3,slope))*0.75*dt;
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));

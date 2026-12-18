@@ -359,9 +359,21 @@ async function fetchJSON(url,opt,label,onBytes){
   return JSON.parse(txt);
 }
 const picked=new Map();
+/* Photon (OpenStreetMap search made for typing): returns places in the same shape as Nominatim */
+async function photon(q,rf,n=7){
+  const b=rf?`&lat=${rf[0]}&lon=${rf[1]}&zoom=7`:'&lat=-14.2&lon=-51.9&zoom=4';
+  const js=await fetchJSON('https://photon.komoot.io/api/?limit='+n+b+'&q='+encodeURIComponent(q),{},'');
+  const seen=new Set(),out=[];
+  for(const f of js.features||[]){const p=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)continue;
+    const head=p.name||[p.street,p.housenumber].filter(Boolean).join(' ');if(!head)continue;
+    const rest=[p.name&&p.street?(p.street+(p.housenumber?' '+p.housenumber:'')):'',p.district||p.locality||p.suburb,p.city||p.county,p.state].filter(Boolean);
+    const dn=[head,...rest].join(', '),k=dn+'|'+c[1].toFixed(2)+c[0].toFixed(2);if(seen.has(k))continue;seen.add(k);
+    out.push({lat:String(c[1]),lon:String(c[0]),display_name:dn})}
+  return out}
 async function geocode(q){
   if(picked.has(q)){const o=picked.get(q);return{lat:+o.lat,lon:+o.lon,name:o.display_name.split(',').slice(0,2).join(',')}}
-  const js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=pt-BR&q='+encodeURIComponent(q),{},'');
+  let js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=pt-BR&q='+encodeURIComponent(q),{},'');
+  if(!js.length){try{js=await photon(q,null,1)}catch(e){}}
   if(!js.length)throw new Error('não achei "'+q+'"');
   return{lat:+js[0].lat,lon:+js[0].lon,name:js[0].display_name.split(',').slice(0,2).join(',')};
 }
@@ -1017,8 +1029,9 @@ requestAnimationFrame(frame);
   box.style.display='block'};
  const ask=async inp=>{const q=inp.value.trim();if(q.length<3||picked.has(q)){hide();return}
   const my=++seq,rf=ref();let vb='';if(rf){const dl=0.25,dn=dl/Math.cos(rf[0]*Math.PI/180);vb=`&viewbox=${rf[1]-dn},${rf[0]+dl},${rf[1]+dn},${rf[0]-dl}`}
-  try{const js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR'+vb+'&q='+encodeURIComponent(q),{},'');if(my!==seq||cur!==inp)return;
-   if(rf)js.sort((a,b)=>hav(rf,[+a.lat,+a.lon])-hav(rf,[+b.lat,+b.lon]));show(inp,js,rf)}catch(e){hide()}};
+  try{let js=[];try{js=await photon(q,rf)}catch(e){}
+   if(!js.length){const vb2=vb;js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR'+vb2+'&q='+encodeURIComponent(q),{},'');if(rf)js.sort((a,b)=>hav(rf,[+a.lat,+a.lon])-hav(rf,[+b.lat,+b.lon]))}
+   if(my!==seq||cur!==inp)return;show(inp,js,rf)}catch(e){hide()}};
  for(const id of['from','to','freeAt','srchQ']){const inp=$(id);inp.setAttribute('autocomplete','off');
   inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
   inp.addEventListener('focus',()=>{cur=inp});inp.addEventListener('blur',()=>setTimeout(hide,200))}

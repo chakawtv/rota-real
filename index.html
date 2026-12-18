@@ -359,10 +359,13 @@ function overpassQ(line,R,RB){
 }
 async function overpass(q,label,kind){
   // progress: the server first thinks (no bytes yet), then streams; we know roughly how big each kind of map was last time
-  const exp=store.get('mb_'+kind,kind==='free'?14e6:4e6);let p=2,got0=false,t;
-  if(label){say(label,p);t=setInterval(()=>{if(!got0){p+=(40-p)*0.04;say(label,p)}},400)}
-  const onBytes=(got,len)=>{got0=true;p=40+58*Math.min(1,got/(len||exp));if(label)say(label,p)};
-  try{let err;for(const u of[...OVERPASS,...OVERPASS]){if(err)await sleep(3000);try{const js=await fetchJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},label,(g,l)=>{onBytes(g,l);lastGot=g});store.set('mb_'+kind,lastGot);if(label)say(label,100);return js}catch(e){err=e;got0=false}}
+  // never goes backwards; content-length is the zipped size, so only trust it when the bytes fit inside it
+  const exp=store.get('mb_'+kind,kind==='free'?14e6:4e6);let p=2,got0=false,t,tries=0;
+  const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),p);
+  const up=v=>{if(v>p){p=v;show()}};
+  if(label){show();t=setInterval(()=>{if(!got0)up(Math.min(95,p+(Math.max(40,p+2)-p)*0.04))},400)}
+  const onBytes=(got,len)=>{got0=true;const tot=len&&got<=len?len:Math.max(exp,got*1.1);up(40+58*Math.min(1,got/tot))};
+  try{let err;for(const u of[...OVERPASS,...OVERPASS]){if(err){await sleep(3000)}tries++;show();try{const js=await fetchJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},label,(g,l)=>{onBytes(g,l);lastGot=g});store.set('mb_'+kind,lastGot);up(100);return js}catch(e){err=e;got0=false}}
   throw err}finally{clearInterval(t)}
 }
 let lastGot=0;

@@ -102,6 +102,8 @@ print("relevo", n, "x", n, "min", min(zs), "max", max(zs))
 data = {"name": "Belo Horizonte (teste)", "lat0": lat0, "lon0": lon0, "start": [0, 0],
         "elev": {"x0": -half, "y0": -half, "step": STEP, "nx": n, "ny": n, "z": zs},
         "w": W, "b": B, "a": A, "s": S}
+import os
+os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
 with open(out, "w") as f:
     json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
 print("ok", out)

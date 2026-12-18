@@ -23,7 +23,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #info{top:calc(max(8px,env(safe-area-inset-top)) + 78px);right:10px;background:var(--panel);padding:6px 12px;border-radius:12px;text-align:right;font-weight:600;box-shadow:0 3px 10px #0003;font-size:14px}
 #info b{font-size:18px;font-weight:800}
 #info:empty{display:none}
-#spd{left:12px;bottom:calc(178px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
+#spd{left:12px;bottom:calc(178px + env(safe-area-inset-bottom));width:124px;height:132px}
+#spd #speed{position:absolute;left:0;bottom:0;z-index:2}
+#spd #limit{position:absolute;left:62px;bottom:34px;z-index:1}
+#spd #hill{position:absolute;left:0;bottom:92px;z-index:3;white-space:nowrap}
 #speed{background:var(--panel);border-radius:50%;width:80px;height:80px;display:grid;place-content:center;text-align:center;box-shadow:0 3px 10px #0004}
 #speed b{font-size:30px;font-weight:800;line-height:1}#speed span{font-size:13px}
 #speed.fast b{color:#d11}
@@ -505,7 +508,7 @@ function drawTiles(c,cx,cy,vr){
 
 /* ================= state ================= */
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
-const CARS=[{id:'kart',L:2.3,W:1.5,max:25,turn:3.4,grip:12,mini:'#2dbb4e',nm:'Kart'},{id:'palio',L:3.8,W:1.66,max:27.8,turn:2.8,grip:10,mini:'#e9b81f',nm:'Hatch popular'},{id:'hatch',L:4.26,W:1.8,max:36,turn:2.7,grip:10.5,mini:'#c8ced8',nm:'Hatch esportivo'},{id:'gt',L:4.55,W:1.76,max:52,turn:2.6,grip:11,mini:'#4a5563',nm:'GT clássico'},{id:'ita',L:4.43,W:1.98,max:55,turn:2.6,grip:9.5,mini:'#d01818',nm:'Esportivo cunha'},{id:'hyper',L:4.46,W:2.0,max:55.5,turn:2.4,grip:9,mini:'#1d3f8f',nm:'Hiper esportivo'},{id:'f1',L:5.3,W:2.0,max:80,turn:2.3,grip:15,mini:'#ff8a1a',nm:'Fórmula'}];
+const CARS=[{id:'kart',L:2.3,W:1.5,max:13.9,acc:3.4,turn:3.4,grip:12,mini:'#2dbb4e',nm:'Kart'},{id:'palio',L:3.8,W:1.66,max:27.8,acc:3.0,turn:2.8,grip:10,mini:'#e9b81f',nm:'Hatch popular'},{id:'hatch',L:4.26,W:1.8,max:36,acc:4.2,turn:2.7,grip:10.5,mini:'#c8ced8',nm:'Hatch esportivo'},{id:'gt',L:4.55,W:1.76,max:52,acc:7.5,turn:2.6,grip:11,mini:'#4a5563',nm:'GT clássico'},{id:'ita',L:4.43,W:1.98,max:55,acc:9.5,turn:2.6,grip:9.5,mini:'#d01818',nm:'Esportivo cunha'},{id:'hyper',L:4.46,W:2.0,max:55.5,acc:11,turn:2.4,grip:9,mini:'#1d3f8f',nm:'Hiper esportivo'},{id:'f1',L:5.3,W:2.0,max:80,acc:13,turn:2.3,grip:15,mini:'#ff8a1a',nm:'Fórmula'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'}];
 let sel={area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(CARS.length-1,store.get('car3',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),police:store.get('police','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
@@ -642,7 +645,7 @@ let AC=null,engG=null,ENG=null;
 const ENGINE_WORKLET="class RREngine extends AudioWorkletProcessor{\n constructor(){super();\n  this.p={rpm:900,load:.15,n:2,width:1,rough:.05,res:400,turbo:0,noise:.3,crackle:.3,hi:5000,vol:1,idle:900,red:6500};\n  this.port.onmessage=e=>Object.assign(this.p,e.data);\n  this.rpm=900;this.load=.15;this.res=400;this.ph=0;this.jit=new Float32Array(32);this.amp=new Float32Array(32).fill(1);\n  this.dcx=0;this.dcy=0;this.r1=[0,0];this.r2=[0,0];this.ns=0;this.ns2=0;this.out1=0;this.tph=0;this.pop=0;this.crk=0;this.popLp=0;this.prevLoad=.15;this.cnt=0;this.c1=[0,0,0];this.c2=[0,0,0];this.coef();}\n coef(){const sr=sampleRate,res=this.res;\n  const mk=(f,q)=>{const th=2*Math.PI*f/sr,r=Math.exp(-Math.PI*(f/q)/sr);return[2*r*Math.cos(th),-r*r,1-r]};\n  this.c1=mk(Math.min(sr*.45,res),3.5);this.c2=mk(Math.min(sr*.45,res*2.6),4.5);}\n process(_,outs){const o=outs[0][0],sr=sampleRate,p=this.p;\n  for(let i=0;i<o.length;i++){\n   this.rpm+=(p.rpm-this.rpm)*.0012;this.load+=(p.load-this.load)*.0015;\n   if((this.cnt++&255)===0){this.res+=(p.res*(.75+.5*Math.min(1,this.rpm/p.red))-this.res)*.2;this.coef();\n     if(this.prevLoad-this.load>.45&&this.rpm>p.idle*2){this.pop=1}this.prevLoad=this.load}\n   const rf=Math.min(1,Math.max(0,(this.rpm-p.idle)/(p.red-p.idle)));\n   this.ph+=this.rpm/60/sr/2;\n   if(this.ph>=1){this.ph-=1;for(let k=0;k<32;k++){this.jit[k]=(Math.random()-.5)*p.rough;this.amp[k]=1+(Math.random()-.5)*p.rough*2.4}}\n   const N=Math.max(1,Math.round(p.n*2)),w=p.width/N;let s=0;\n   for(let k=0;k<N;k++){let u=this.ph-k/N-this.jit[k]*.04;u-=Math.floor(u);\n     if(u<w){const x=u/w;s+=Math.sin(Math.PI*x)*Math.exp(-2.6*x)*this.amp[k]*(2.2-1.2*Math.min(1,x*2))}}\n   // remove DC of the unipolar pulses\n   s*=2/Math.sqrt(N);const dc=s-this.dcx+.995*this.dcy;this.dcx=s;this.dcy=dc;\n   // exhaust pipe: two resonances\n   const y1=this.c1[0]*this.r1[0]+this.c1[1]*this.r1[1]+this.c1[2]*dc*6;this.r1[1]=this.r1[0];this.r1[0]=y1;\n   const y2=this.c2[0]*this.r2[0]+this.c2[1]*this.r2[1]+this.c2[2]*dc*4;this.r2[1]=this.r2[0];this.r2[0]=y2;\n   const open=.35+.65*this.load;\n   let x=(dc*.55+y1*.9+y2*.45)*open;\n   // intake roar and combustion hiss\n   const wn=Math.random()*2-1;this.ns+=(wn-this.ns)*(.03+.12*rf);this.ns2+=(this.ns-this.ns2)*.2;\n   x+=this.ns2*p.noise*(.15+.85*this.load)*(.4+rf)*1.6;\n   // turbo whistle and blow-off\n   if(p.turbo>0){this.tph+=(1500+this.rpm*.55+this.load*500)/sr;if(this.tph>1)this.tph-=1;\n     x+=Math.sin(2*Math.PI*this.tph)*p.turbo*.05*this.load*this.load*rf*(.4+.6*rf);\n     if(this.pop>0){x+=(wn*.5)*this.pop*p.turbo*.4;this.pop-=.00009}}\n   // crackle when lifting off at high rpm\n   if(this.load<.3&&rf>.4&&p.crackle>0&&Math.random()<.00014*p.crackle*(.3-this.load)*5)this.crk=1;\n   if(this.crk>0){this.popLp+=(wn-this.popLp)*.35;x+=this.popLp*this.crk*.9;this.crk-=.0035}\n   // muffler: rpm dependent low pass\n   x*=.13;const a=Math.min(.98,2*Math.PI*(p.hi*(.35+.65*rf))/sr);this.out1+=(x-this.out1)*a;\n   o[i]=Math.tanh(this.out1*1.15)*.9*p.vol}\n  return true}}\nregisterProcessor('rr-engine',RREngine);\n";
 const ENGPROF={"kart": {"n": 1, "width": 1.1, "rough": 0.16, "res": 900, "turbo": 0, "noise": 0.25, "crackle": 0.2, "hi": 7000, "vol": 1, "idle": 1800, "red": 12500}, "palio": {"n": 2, "width": 1.0, "rough": 0.07, "res": 420, "turbo": 0, "noise": 0.3, "crackle": 0.1, "hi": 4200, "vol": 1.0, "idle": 850, "red": 6200}, "hatch": {"n": 2, "width": 1.0, "rough": 0.05, "res": 460, "turbo": 0.5, "noise": 0.3, "crackle": 0.35, "hi": 4800, "vol": 1.05, "idle": 820, "red": 6900}, "gt": {"n": 3, "width": 1.0, "rough": 0.04, "res": 360, "turbo": 1, "noise": 0.3, "crackle": 0.55, "hi": 5200, "vol": 0.88, "idle": 800, "red": 8000}, "ita": {"n": 4, "width": 0.9, "rough": 0.2, "res": 300, "turbo": 1, "noise": 0.35, "crackle": 0.9, "hi": 6000, "vol": 0.78, "idle": 1000, "red": 7800}, "hyper": {"n": 8, "width": 0.8, "rough": 0.03, "res": 260, "turbo": 1, "noise": 0.4, "crackle": 0.6, "hi": 6500, "vol": 1, "idle": 900, "red": 6800}, "f1": {"n": 5, "width": 0.7, "rough": 0.02, "res": 950, "turbo": 0, "noise": 0.25, "crackle": 0.15, "hi": 9500, "vol": 1, "idle": 4000, "red": 15500}};
 /* engine synth: firing pulses of a multi-cylinder engine, soft-clipped and filtered; rpm follows speed through gears */
-const ENGINES={palio:{fire:2,idle:900,red:6200,gears:5},hatch:{fire:2,idle:850,red:6900,gears:6},f1:{fire:5,idle:3800,red:15500,gears:8},hyper:{fire:8,idle:900,red:6800,gears:7,tone:'#'},ita:{fire:4,idle:1000,red:7800,gears:5},gt:{fire:3,idle:850,red:8000,gears:5},kart:{fire:1,idle:1800,red:13000,gears:1}};
+const ENGINES={palio:{fire:2,idle:900,red:6200,gears:6},hatch:{fire:2,idle:850,red:6900,gears:6},f1:{fire:5,idle:3800,red:15500,gears:8},hyper:{fire:8,idle:900,red:6800,gears:7,tone:'#'},ita:{fire:4,idle:1000,red:7800,gears:5},gt:{fire:3,idle:850,red:8000,gears:5},kart:{fire:1,idle:1800,red:13000,gears:6}};
 function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
   try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();
   const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);engG=master;
@@ -670,11 +673,8 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
   AC.resume()}catch(e){}}
 function updateEngine(dt,up,vs){
   if(!ENG)return;const E=ENGINES[CARS[sel.car].id],t=AC.currentTime,sp=Math.abs(car.vx*Math.cos(car.a)+car.vy*Math.sin(car.a)),vmax=CARS[sel.car].max;
-  const tops=[];for(let g=1;g<=E.gears;g++)tops.push(vmax*(E.gears===1?1:(.25+.75*Math.pow((g-1)/(E.gears-1),1.1))));
-  if(ENG.gear<E.gears&&sp>tops[ENG.gear-1]*.94){ENG.gear++;ENG.shiftT=.18}
-  if(ENG.gear>1&&sp<tops[ENG.gear-2]*.7)ENG.gear--;
-  ENG.shiftT-=dt;
-  const lo=ENG.gear>1?tops[ENG.gear-2]*.55:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[ENG.gear-1]-lo)));
+  const tops=gearTops();ENG.gear=G.gear;ENG.shiftT=G.shiftT;
+  const lo=ENG.gear>1?tops[ENG.gear-2]*.6:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[ENG.gear-1]-lo||1)));
   let target=E.idle+(E.red-E.idle)*frac*.92+(up?E.red*.06:0);if(sp<.5)target=up?E.idle*2.2:E.idle;if(ENG.shiftT>0)target*=.78;
   ENG.rpm+=(target-ENG.rpm)*Math.min(1,dt*(up?7:4));
   const f=ENG.rpm/60*E.fire/2;   // firing frequency
@@ -696,13 +696,24 @@ function crash(v){crashes++;if(!AC)return;try{const n=AC.sampleRate*.25,b=AC.cre
 let msgT=0;function flash(t,s=2){const m=$('msg');m.textContent=t;m.style.opacity=1;msgT=s}
 
 /* ================= physics: car is kept on the road surface ================= */
+/* gearbox: every car shifts through its gears; slow cars launch gently, power drops while shifting */
+const G={gear:1,shiftT:0};
+function gearTops(){const E=ENGINES[CARS[sel.car].id],vm=CARS[sel.car].max,t=[];for(let g=1;g<=E.gears;g++)t.push(vm*(E.gears===1?1:(.22+.78*Math.pow((g-1)/(E.gears-1),1.05))));return t}
+function gearStep(sp,dt){const E=ENGINES[CARS[sel.car].id],tops=gearTops();
+  if(G.gear>E.gears)G.gear=E.gears;
+  if(G.gear<E.gears&&sp>tops[G.gear-1]*.95){G.gear++;G.shiftT=.2}
+  if(G.gear>1&&sp<tops[G.gear-2]*.72)G.gear--;
+  G.shiftT=Math.max(0,G.shiftT-dt);
+  const lo=G.gear>1?tops[G.gear-2]*.6:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
+  return{tops,frac,pull:G.shiftT>0?0:(.55+.45*(1-Math.pow(frac,3)))}}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;
   const fx=Math.cos(car.a),fy=Math.sin(car.a);
   let vf=car.vx*fx+car.vy*fy,vs=-car.vx*fy+car.vy*fx;
   const CC=CARS[sel.car],maxF=CC.max;
-  if(up)vf+=(vf<0?14:(vf<maxF?8.5*(1-vf/(maxF*1.05)):0))*dt*1.4;
+  const gs=gearStep(Math.abs(vf),dt);
+  if(up)vf+=(vf<0?14:(vf<maxF?CC.acc*(1-vf/(maxF*1.05))*gs.pull:0))*dt;
   if(down)vf-=(vf>0.5?20:6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);

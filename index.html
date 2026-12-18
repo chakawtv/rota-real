@@ -726,7 +726,7 @@ function updateEngine(dt,up,vs){
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
-const KITS={muscle:{f:'sons/v1/muscle',sc:1,bang:1},gt:{f:'sons/v1/gt',turbo:1,bang:1},ita:{f:'sons/v1/ita',turbo:.9,bang:1},hatch:{f:'sons/v1/hatch',turbo:.8,bang:.5}};
+const KITS={kart:{f:'sons/v1/kart'},palio:{f:'sons/v1/palio'},hyper:{f:'sons/v1/hyper',turbo:1,bang:.4},f1:{f:'sons/v1/f1',bang:.3},muscle:{f:'sons/v1/muscle',sc:1,bang:1},gt:{f:'sons/v1/gt',turbo:1,bang:1},ita:{f:'sons/v1/ita',turbo:.9,bang:1},hatch:{f:'sons/v1/hatch',turbo:.8,bang:.5}};
 const KIT={};let SE=null;
 function kitLoad(id){if(KIT[id]||!KITS[id]||!AC)return;KIT[id]={loading:1};
   Promise.all([fetch(KITS[id].f+'.json').then(r=>r.json()),fetch(KITS[id].f+'.mp3').then(r=>r.arrayBuffer())])
@@ -760,7 +760,7 @@ function seBlow(p,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.25+.35*p)),b=AC.
   const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start()}
 function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
   const fr=Math.max(0,Math.min(1.03,(ENG.rpm-E.idle)/(E.red-E.idle)));
-  const er=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*(m.redline*.97-m.idle)));S.er=er;
+  const er=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*((m.topo||m.redline*.97)-m.idle)));S.er=er;
   const on=up&&ENG.shiftT<=0?1:0;S.load+=(on-S.load)*Math.min(1,dt*(on?14:9));
   let i=0;while(i<P.length-2&&er>P[i+1])i++;const x=Math.max(0,Math.min(1,Math.log(er/P[i])/Math.log(P[i+1]/P[i])));
   for(let j=0;j<P.length;j++){const w=j===i?Math.cos(x*Math.PI/2):j===i+1?Math.sin(x*Math.PI/2):0,r=er/P[j];

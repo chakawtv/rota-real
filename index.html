@@ -152,7 +152,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
         <button class="tile t3" data-go="vSaved"><b>💾</b><span>Meus mapas</span></button>
         <button class="tile t4" id="bh"><b>🏙️</b><span>Teste em BH</span></button>
       </div>
-      <button class="link" id="demo">Brincar na cidade de brinquedo (sem internet)</button>
+      <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -186,7 +186,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <section id="vSet" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Ajustes</h2></div>
       <h3>🎮 Como dirigir</h3><div class="row" id="ctls"></div>
-      <h3>🎨 Visual do mapa</h3><div class="row" id="looks"></div>
+      <h3>🎨 Visual das cidades de verdade</h3><div class="row" id="looks"></div>
       <h3>📷 Câmera</h3><div class="row" id="cams"></div>
       <h3>🗣️ Voz do GPS</h3><div class="row" id="voices"></div>
       <h3>🔊 Som do motor</h3><div class="row" id="sounds"></div>
@@ -452,7 +452,7 @@ function drawTiles(c,cx,cy,vr){
 /* ================= state ================= */
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
-const LOOKS=[{id:'map',n:'Desenho'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
+const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
 let sel={stage:store.get('stage',10),area:store.get('area',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
@@ -944,11 +944,11 @@ requestAnimationFrame(frame);
 {const P=$('srch'),Q=$('srchQ'),M=$('srchMsg');
  const close=()=>{P.classList.remove('on');if(running)paused=false};
  $('srchB').onclick=()=>{if(!MAP)return;P.classList.add('on');paused=true;for(const k in keys)keys[k]=false;Q.value='';$('srchStop').style.display=trip&&trip.free?'':'none';
-   M.textContent=MAP.lat0==null?'Na cidade de brinquedo não tem endereços de verdade.':'Escreva um endereço que esteja dentro do mapa baixado. O GPS mostra o caminho em azul.';setTimeout(()=>Q.focus(),50)};
+   M.textContent=MAP.lat0==null?'Na cidade de exemplo não tem endereços de verdade.':'Escreva um endereço que esteja dentro do mapa baixado. O GPS mostra o caminho em azul.';setTimeout(()=>Q.focus(),50)};
  $('srchX').onclick=close;
  $('srchStop').onclick=()=>{if(trip&&trip.free){trip=null;route=[];instr={d:0,txt:'',turn:0,street:'',key:''};flash('Rota cancelada',1.5)}close()};
  const go=async()=>{
-  const q=Q.value.trim();if(!q)return;if(MAP.lat0==null){M.textContent='Na cidade de brinquedo não tem endereços de verdade.';return}
+  const q=Q.value.trim();if(!q)return;if(MAP.lat0==null){M.textContent='Na cidade de exemplo não tem endereços de verdade.';return}
   if(trip&&!trip.free){M.textContent='Você já está numa viagem com GPS. Volte ao menu para escolher outra.';return}
   M.textContent='Procurando…';$('srchGo').disabled=true;
   try{
@@ -1071,7 +1071,7 @@ $('free').onclick=async()=>{
   $('free').disabled=false;
 };
 $('demo').onclick=()=>{audioInit();trip=null;fines=0;MAP=buildMap(demoCity());placeCenter();showGame();
-  const far=MAP.main[Math.floor(MAP.main.length*0.83)];trip={stages:[0],stageIdx:0,target:far,portal:MAP.nodes[far],dist:0,start:performance.now(),dest:'Cidade de brinquedo',raws:[]};
+  const far=MAP.main[Math.floor(MAP.main.length*0.83)];trip={stages:[0],stageIdx:0,target:far,portal:MAP.nodes[far],dist:0,start:performance.now(),dest:'Cidade de exemplo',raws:[]};
   trip.dist=routeLen(astar(nearestNodeFast(car.x,car.y),far).pts);spoken={};flash('Siga a linha azul até o alfinete',2.5);speak('Siga a linha azul até o alfinete.')};
 function fromBaked(c){
   const un=a=>{const o=[];for(let i=0;i<a.length;i+=2)o.push([a[i]/10,a[i+1]/10]);return o};

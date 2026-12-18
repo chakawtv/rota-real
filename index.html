@@ -88,6 +88,7 @@ body.playing #srchB{display:block}
 .link{background:none;color:var(--ink);text-decoration:underline;font-weight:600;width:100%;margin-top:10px;opacity:.8}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .big{background:#1f6f4a;color:#fff;font-weight:800;font-size:18px;padding:10px 18px;min-height:52px;border-radius:16px}
+.big.here{background:#3d8bff}.big.here.busy{background:#f59e0b}.big.here.sel{background:#1f9d55;outline:4px solid #9be3b5}
 .big.sel{outline:4px solid #9be3b5}
 .opt{background:#efeadb;color:var(--ink);padding:8px 14px;font-weight:600}
 .opt.sel{background:var(--ink);color:#fff}
@@ -355,8 +356,8 @@ async function fetchJSON(url,opt,label,onBytes){
 }
 const picked=new Map();
 /* Photon (OpenStreetMap search made for typing): returns places in the same shape as Nominatim */
-async function photon(q,rf,n=7){
-  const b=rf?`&lat=${rf[0]}&lon=${rf[1]}&zoom=7`:'&lat=-14.2&lon=-51.9&zoom=4';
+async function photon(q,rf,n=10){
+  const b=rf?`&lat=${rf[0]}&lon=${rf[1]}&zoom=10`:'&lat=-14.2&lon=-51.9&zoom=4';
   const js=await fetchJSON('https://photon.komoot.io/api/?limit='+n+b+'&q='+encodeURIComponent(q),{},'');
   const seen=new Set(),out=[];
   for(const f of js.features||[]){const p=f.properties||{},c=f.geometry&&f.geometry.coordinates;if(!c)continue;
@@ -1023,8 +1024,10 @@ requestAnimationFrame(frame);
  $('srchGo').onclick=go;Q.addEventListener('keydown',e=>{if(e.key==='Enter')go()});}
 
 /* ================= address suggestions (autocomplete, biased to nearby places) ================= */
+let userLL=null;
+function locate(){if(userLL||!navigator.geolocation)return;try{navigator.geolocation.getCurrentPosition(p=>{userLL=[p.coords.latitude,p.coords.longitude];store.set('lastll',userLL)},()=>{},{timeout:8000,maximumAge:300000})}catch(e){}}
 {const box=document.createElement('div');box.id='sug';document.body.appendChild(box);let cur=null,tm=0,seq=0;
- const ref=()=>{if(origin)return[origin.lat,origin.lon];if(MAP&&MAP.lat0!=null)return running?w2ll(car.x,car.y):[MAP.lat0,MAP.lon0];return store.get('lastll',null)};
+ const ref=()=>{if(running&&MAP&&MAP.lat0!=null)return w2ll(car.x,car.y);if(userLL)return userLL;if(origin)return[origin.lat,origin.lon];if(MAP&&MAP.lat0!=null)return[MAP.lat0,MAP.lon0];return store.get('lastll',null)};
  const hide=()=>{box.style.display='none';box.innerHTML=''};
  const show=(inp,list,rf)=>{
   if(!list.length){hide();return}
@@ -1041,10 +1044,11 @@ requestAnimationFrame(frame);
   const my=++seq,rf=ref();let vb='';if(rf){const dl=0.25,dn=dl/Math.cos(rf[0]*Math.PI/180);vb=`&viewbox=${rf[1]-dn},${rf[0]+dl},${rf[1]+dn},${rf[0]-dl}`}
   try{let js=[];try{js=await photon(q,rf)}catch(e){}
    if(!js.length){const vb2=vb;js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR'+vb2+'&q='+encodeURIComponent(q),{},'');if(rf)js.sort((a,b)=>hav(rf,[+a.lat,+a.lon])-hav(rf,[+b.lat,+b.lon]))}
-   if(my!==seq||cur!==inp)return;show(inp,js,rf)}catch(e){hide()}};
+   if(rf)js.sort((a,b)=>hav(rf,[+a.lat,+a.lon])-hav(rf,[+b.lat,+b.lon]));
+   if(my!==seq||cur!==inp)return;show(inp,js.slice(0,6),rf)}catch(e){hide()}};
  for(const id of['from','to','freeAt','srchQ']){const inp=$(id);inp.setAttribute('autocomplete','off');
   inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
-  inp.addEventListener('focus',()=>{cur=inp});inp.addEventListener('blur',()=>setTimeout(hide,200))}
+  inp.addEventListener('focus',()=>{cur=inp;locate()});inp.addEventListener('blur',()=>setTimeout(hide,200))}
  addEventListener('resize',hide)}
 /* ================= input ================= */
 const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hand'};
@@ -1116,13 +1120,24 @@ opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,
 
 // "Daqui" buttons: use GPS for the start point
 let useHere=false;
-document.querySelectorAll('.here').forEach(btn=>btn.onclick=()=>{
+async function reverseName(lat,lon){
+  try{const js=await fetchJSON(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}`,{},'');const p=(js.features&&js.features[0]||{}).properties;
+    if(p){const head=p.name||[p.street,p.housenumber].filter(Boolean).join(' ');const rest=[p.name&&p.street?p.street:'',p.district||p.locality||p.suburb,p.city||p.county].filter(Boolean);const t=[head,...rest].filter(Boolean).join(', ');if(t)return t}}catch(e){}
+  try{const js=await fetchJSON(`https://nominatim.openstreetmap.org/reverse?format=json&accept-language=pt-BR&zoom=18&lat=${lat}&lon=${lon}`,{},'');if(js&&js.display_name)return js.display_name.split(',').slice(0,3).join(',')}catch(e){}
+  return''}
+const hereBtns=()=>document.querySelectorAll('.here');
+hereBtns().forEach(b=>b.dataset.t=b.textContent);
+const hereState=(st,txt)=>hereBtns().forEach(b=>{b.classList.remove('busy','sel');if(st)b.classList.add(st);b.textContent=txt||b.dataset.t});
+hereBtns().forEach(btn=>btn.onclick=()=>{
   if(!navigator.geolocation){say('Este navegador não dá a localização. Escreva o endereço.');return}
-  say('Procurando você…');let done=0;
-  navigator.geolocation.getCurrentPosition(p=>{done=1;origin={lat:p.coords.latitude,lon:p.coords.longitude,name:'Minha localização'};useHere=true;document.querySelectorAll('.here').forEach(b=>b.classList.add('sel'));$('from').value='';$('freeAt').value='';say('📍 Achei você!')},
-    e=>{done=1;say(e.code===1?'O celular não deixou usar a localização. Escreva o endereço.':'Sem sinal de GPS. Escreva o endereço.')},{enableHighAccuracy:true,timeout:12000});
-  setTimeout(()=>{if(!done&&!origin)say('A localização não respondeu. Escreva o endereço.')},9000)});
-for(const id of['from','freeAt'])$(id).addEventListener('input',()=>{if($(id).value.trim()){useHere=false;document.querySelectorAll('.here').forEach(b=>b.classList.remove('sel'))}});
+  say('Procurando você…');hereState('busy','⏳ Procurando…');let done=0;
+  navigator.geolocation.getCurrentPosition(async p=>{done=1;const lat=p.coords.latitude,lon=p.coords.longitude;userLL=[lat,lon];store.set('lastll',userLL);
+      origin={lat,lon,name:'Minha localização'};useHere=true;
+      const nm=await reverseName(lat,lon);if(nm){origin.name=nm;picked.set(nm,{lat:String(lat),lon:String(lon),display_name:nm});$('from').value=nm;$('freeAt').value=nm}else{$('from').value='';$('freeAt').value=''}
+      hereState('sel','✅ '+(btn.dataset.t||'Aqui').replace(/^\S+\s/,''));say(nm?'📍 Você está em: '+nm:'📍 Achei você!')},
+    e=>{done=1;hereState('');say(e.code===1?'O celular não deixou usar a localização. Escreva o endereço.':'Sem sinal de GPS. Escreva o endereço.')},{enableHighAccuracy:true,timeout:12000});
+  setTimeout(()=>{if(!done&&!origin){hereState('');say('A localização não respondeu. Escreva o endereço.')}},9000)});
+for(const id of['from','freeAt'])$(id).addEventListener('input',()=>{if($(id).value.trim()){useHere=false;hereState('')}});
 const blocked=e=>/Failed to fetch|NetworkError|Load failed|CSP|blocked/i.test(e.message)?'sem internet (ou esta página bloqueia a internet). Tente "Meus mapas"':e.message;
 async function prepLook(){if(sel.look==='satgoogle'){if(!gKey())throw new Error('cole a chave do Google em Ajustes, ou escolha outro visual');store.set('gk',gKey());if(!gSession)await googleSession()}}
 $('start').onclick=async()=>{

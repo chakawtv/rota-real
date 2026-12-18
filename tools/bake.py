@@ -65,7 +65,7 @@ for e in js["elements"]:
         if t.get("oneway") == "-1":
             pts.reverse()
         ow = 1 if (t.get("oneway") in ("yes", "1", "-1") or t.get("junction") == "roundabout" or t["highway"] == "motorway") else 0
-        W.append([t["highway"], t.get("name") or t.get("ref") or "", ow, t.get("lanes", ""), t.get("maxspeed", ""), flat(pts)])
+        W.append([t["highway"], t.get("name") or t.get("ref") or "", ow, t.get("lanes", ""), t.get("maxspeed", ""), flat(pts), 1 if (t.get("tunnel") not in (None, "no")) else 0])
     elif "building" in t:
         try:
             h = float(t.get("building:levels", 0)) * 3.2 or float(t.get("height", 0))

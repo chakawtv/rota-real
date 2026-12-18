@@ -47,8 +47,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ped.gas{height:138px}.ped.brk{height:96px;width:86px}
 .ped.on{transform:scale(.94) perspective(300px) rotateX(18deg)}
 .ped.gas.on{box-shadow:0 0 0 4px rgba(80,220,120,.45),0 2px 8px #0006}.ped.brk.on{box-shadow:0 0 0 4px rgba(255,80,80,.45),0 2px 8px #0006}
-.k.hb{width:84px;height:84px;border-radius:22px;position:absolute;right:calc(100% - 92px);bottom:112px}
-.hb.on{box-shadow:0 0 0 4px rgba(255,190,40,.55),0 2px 8px #0006}.hb .lbl{bottom:3px;color:#ffc83a}.hb svg{width:70%;height:60%;margin-top:-6px}
+.k.hb{width:78px;height:78px;border-radius:22px;position:absolute;right:0;bottom:150px}
+.hb.on{box-shadow:0 0 0 4px rgba(255,190,40,.55),0 2px 8px #0006}.hb .lbl{bottom:4px;font-size:7.5px;color:#ffb3b3}.hb svg{width:66%;height:66%;margin-top:-8px}
 #rgt{position:relative}
 .lbl{position:absolute;bottom:5px;left:0;right:0;font-size:10px;font-weight:800;letter-spacing:.5px;opacity:.85;text-align:center;pointer-events:none}
 #wheel{width:150px;height:150px;border-radius:50%;background:none;border:0;box-shadow:none;display:none}
@@ -99,7 +99,7 @@ input[type=text],input[type=password]{font:inherit;font-size:17px;padding:12px 1
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 #fade{position:fixed;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;font-weight:800;font-size:24px;color:var(--ink);text-align:center;padding:20px}
 @media(hover:hover) and (pointer:fine){#pad{display:none}#spd{bottom:24px}}
-@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:84px;width:66px;height:66px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
+@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:112px;width:62px;height:62px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
 </style>
 </head>
 <body>
@@ -121,7 +121,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <div class="k" id="tiltI">📱 Incline</div>
   </div>
   <div class="g" id="rgt">
-    <button class="k hb" data-k="hand" aria-label="Freio de mão"><svg viewBox="0 0 48 48"><rect x="6" y="30" width="36" height="12" rx="5" fill="#1b1f25" stroke="#ffc83a" stroke-width="2"/><path d="M14 33h20M14 39h20" stroke="#5b6270" stroke-width="2" stroke-linecap="round"/><path d="M13 30 L33 10" stroke="#ff4d4d" stroke-width="6" stroke-linecap="round"/><path d="M13 30 L33 10" stroke="#ffd0d0" stroke-width="1.6" stroke-linecap="round" opacity=".7"/><circle cx="35" cy="8" r="5" fill="#ffc83a" stroke="#1b1f25" stroke-width="1.5"/><text x="35" y="11" text-anchor="middle" font-size="8" font-weight="900" fill="#1b1f25">P</text></svg><span class="lbl">MÃO</span></button>
+    <button class="k hb" data-k="hand" aria-label="Freio de mão"><svg viewBox="0 0 48 48"><path d="M10 12a18 18 0 0 0 0 24M38 12a18 18 0 0 1 0 24" fill="none" stroke="#ff5a5a" stroke-width="3.4" stroke-linecap="round"/><circle cx="24" cy="24" r="12" fill="none" stroke="#ff5a5a" stroke-width="3.4"/><text x="24" y="30" text-anchor="middle" font-size="17" font-weight="900" fill="#ff5a5a" font-family="Arial,sans-serif">P</text></svg><span class="lbl">FREIO DE MÃO</span></button>
     <button class="k ped brk" data-k="down" aria-label="Freio e ré"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#ff5050"/></svg><span class="lbl">FREIO</span></button>
     <button class="k ped gas" data-k="up" aria-label="Acelerar"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#3fe07a"/></svg><span class="lbl">ACELERA</span></button>
   </div>

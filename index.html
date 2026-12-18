@@ -193,9 +193,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <h3>📷 Câmera</h3><div class="row" id="cams"></div>
       <h3>🗣️ Voz do GPS</h3><div class="row" id="voices"></div>
       <h3>🔊 Som do motor</h3><div class="row" id="sounds"></div>
-      <div id="gkw"><h3>🛰️ Chave do Google</h3>
-      <div class="row"><input type="password" id="gkey" placeholder="Cole a chave do Google aqui"></div></div>
-      <p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM.</p>
+
+      <input type="hidden" id="gkey"><p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM.</p>
     </section>
     <div id="load"></div>
   </div>
@@ -499,8 +498,8 @@ function drawTiles(c,cx,cy,vr){
 /* ================= state ================= */
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
-const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={area:store.get('area',10),wid:store.get('wid',0),look:store.get('look3','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
+const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'}];
+let sel={area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -1098,7 +1097,7 @@ async function playSaved(id){
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
 function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look3':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl();$('gkw').style.display=sel.look==='satgoogle'?'':'none'})}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look3':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl()})}
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
   const id=CARS[sel.car].id,k=id==='kart'?150:105;g.translate(280,130);g.scale(k,k);drawCarBody(g,id);
@@ -1107,7 +1106,7 @@ $('carPrev').onclick=()=>{sel.car=(sel.car+CARS.length-1)%CARS.length;store.set(
 $('carNext').onclick=()=>{sel.car=(sel.car+1)%CARS.length;store.set('car2',sel.car);drawShow()};
 function drawMenu(){
 opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,n:'Com bairro'}],'wid');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
-  opts($('looks'),LOOKS,'look');$('gkw').style.display=sel.look==='satgoogle'?'':'none';
+  opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
   opts($('sounds'),[{id:'on',n:'Ligado'},{id:'off',n:'Desligado'}],'sound');

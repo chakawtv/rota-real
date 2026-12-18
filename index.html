@@ -66,6 +66,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .ttl{font-size:26px;margin:0;flex:1}
 .card h3{font-size:17px;margin:16px 0 8px;font-weight:800}
 .icon{width:48px;height:48px;border-radius:50%;background:#efeadb;color:var(--ink);display:grid;place-items:center;font-size:30px;font-weight:800;flex:none}
+.setbtn{background:#efeadb;color:var(--ink);border-radius:999px;padding:10px 16px;font-size:16px;font-weight:800;flex:none}
 .icon svg{width:26px;height:26px}
 .show{display:flex;align-items:center;gap:6px;margin:6px 0 0;background:linear-gradient(180deg,#bfe3a0,#e9f4d8);border-radius:22px;padding:6px}
 #carShow{position:static;flex:1;width:100%;height:auto;aspect-ratio:560/260;display:block}
@@ -131,7 +132,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
   <div class="card">
     <!-- HOME -->
     <section id="vHome" class="view">
-      <div class="top"><h1>Rota <span>Real</span></h1><button class="icon" data-go="vSet" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.6 2.1-1.9-.3a7 7 0 0 0-.7-1.7l1.1-1.6-1.6-1.6-1.6 1.1a7 7 0 0 0-1.7-.7l-.3-1.9h-2.2l-.3 1.9a7 7 0 0 0-1.7.7L6.1 5.4 4.5 7l1.1 1.6a7 7 0 0 0-.7 1.7l-1.9.3v2.2l1.9.3c.2.6.4 1.2.7 1.7l-1.1 1.6 1.6 1.6 1.6-1.1c.5.3 1.1.5 1.7.7l.3 1.9h2.2l.3-1.9c.6-.2 1.2-.4 1.7-.7l1.6 1.1 1.6-1.6-1.1-1.6c.3-.5.5-1.1.7-1.7l1.9-.3Z" fill="currentColor"/></svg></button></div>
+      <div class="top"><h1>Rota <span>Real</span></h1><button class="setbtn" data-go="vSet" aria-label="Ajustes">⚙️ Ajustes</button></div>
       <button class="go" id="resume" style="display:none">▶ Continuar dirigindo</button>
       <div class="show"><button class="nav" id="carPrev" aria-label="Carro anterior">‹</button><canvas id="carShow" width="560" height="260"></canvas><button class="nav" id="carNext" aria-label="Próximo carro">›</button></div>
       <div class="dots" id="carDots"></div>
@@ -174,13 +175,13 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <!-- SETTINGS -->
     <section id="vSet" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Ajustes</h2></div>
-      <h3>Direção</h3><div class="row" id="ctls"></div>
-      <h3>Visual</h3><div class="row" id="looks"></div>
-      <h3>Câmera</h3><div class="row" id="cams"></div>
-      <h3>Voz do GPS</h3><div class="row" id="voices"></div>
-      <h3>Som do motor</h3><div class="row" id="sounds"></div>
-      <h3>Viagens longas: tamanho de cada etapa</h3><div class="row" id="stages"></div>
-      <h3>Chave do Google Maps (opcional)</h3>
+      <h3>🎮 Como dirigir</h3><div class="row" id="ctls"></div>
+      <h3>🎨 Visual do mapa</h3><div class="row" id="looks"></div>
+      <h3>📷 Câmera</h3><div class="row" id="cams"></div>
+      <h3>🗣️ Voz do GPS</h3><div class="row" id="voices"></div>
+      <h3>🔊 Som do motor</h3><div class="row" id="sounds"></div>
+      <h3>🏁 Tamanho de cada etapa da viagem</h3><div class="row" id="stages"></div>
+      <h3>🛰️ Satélite do Google (opcional)</h3>
       <div class="row"><input type="password" id="gkey" placeholder="Só para o satélite do Google"></div>
       <p class="note">PC: setas ou WASD, espaço = freio de mão, C = câmera, Esc = menu. Ruas © colaboradores do OpenStreetMap. Rotas: OSRM.</p>
     </section>

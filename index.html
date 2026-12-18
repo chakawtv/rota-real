@@ -31,6 +31,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #speed b{font-size:30px;font-weight:800;line-height:1}#speed span{font-size:13px}
 #speed.fast b{color:#d11}
 #limit{width:52px;height:52px;border-radius:50%;background:#fff;border:6px solid #d11;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 3px 10px #0004}
+#hill{display:none!important}
 #hill{background:var(--panel);border-radius:12px;padding:4px 10px;font-weight:800;font-size:15px;box-shadow:0 3px 10px #0004;display:none}
 #contra{top:calc(max(8px,env(safe-area-inset-top)) + 84px);left:50%;transform:translateX(-50%);background:#d11;color:#fff;font-weight:800;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0005;display:none;animation:blink 1s infinite}
 @keyframes blink{50%{opacity:.55}}
@@ -330,6 +331,27 @@ function makeShade(m){ // one small hillshade picture for the whole map, drawn u
     if(sh>0){im.data[o]=255;im.data[o+1]=255;im.data[o+2]=235;im.data[o+3]=sh*110}else{im.data[o]=40;im.data[o+1]=50;im.data[o+2]=80;im.data[o+3]=-sh*120+t*0}}
   g.putImageData(im,0,0);return c}
 
+/* ================= elevation for maps that come from the internet (AWS terrain tiles, free) ================= */
+async function getElev(raw){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const w of raw.ways)for(const p of w.pts){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1]}
+  if(!(x1>x0)||raw.lat0==null)return null;x0-=60;y0-=60;x1+=60;y1+=60;
+  const lat0=raw.lat0,lon0=raw.lon0,kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
+  let step=40;const area=(x1-x0)*(y1-y0);if(area/1600>160000)step=Math.sqrt(area/160000);
+  const nx=Math.floor((x1-x0)/step)+1,ny=Math.floor((y1-y0)/step)+1;
+  const lonX=(lon,Z)=>(lon+180)/360*2**Z,latY=(lat,Z)=>(1-Math.log(Math.tan(lat*Math.PI/180)+1/Math.cos(lat*Math.PI/180))/Math.PI)/2*2**Z;
+  const latN=lat0-y0/ky,latS=lat0-y1/ky,lonW=lon0+x0/kx,lonE=lon0+x1/kx;
+  let Z=13,ta,tb,tc,td;for(;Z>=8;Z--){ta=Math.floor(lonX(lonW,Z));tb=Math.floor(lonX(lonE,Z));tc=Math.floor(latY(latN,Z));td=Math.floor(latY(latS,Z));if((tb-ta+1)*(td-tc+1)<=36)break}
+  const list=[];for(let tx=ta;tx<=tb;tx++)for(let ty=tc;ty<=td;ty++)list.push([tx,ty]);
+  const tiles=new Map();
+  const load=([tx,ty])=>new Promise(ok=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.drawImage(im,0,0);tiles.set(tx+'_'+ty,g.getImageData(0,0,256,256).data)}catch(e){}ok()};im.onerror=()=>ok();im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${tx}/${ty}.png`});
+  for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(load));
+  if(tiles.size<list.length*.6)return null;
+  const z=new Array(nx*ny);let last=0;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const lat=lat0-(y0+j*step)/ky,lon=lon0+(x0+i*step)/kx,fx=lonX(lon,Z),fy=latY(lat,Z),d=tiles.get(Math.floor(fx)+'_'+Math.floor(fy));
+    if(d){const o=(Math.min(255,Math.floor((fy%1)*256))*256+Math.min(255,Math.floor((fx%1)*256)))*4;last=d[o]*256+d[o+1]+d[o+2]/256-32768}
+    z[j*nx+i]=Math.round(last*2)/2}
+  return{x0,y0,step,nx,ny,z}}
+
 /* ================= demo city (offline) ================= */
 function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const NAMES=['Rua das Palmeiras','Rua do Sol','Rua Aurora','Rua dos Ipês','Rua Lima Verde','Rua Santa Clara','Rua do Porto','Rua Bela Vista','Rua das Flores','Rua Nova Esperança','Rua Pedra Azul','Rua do Mercado','Rua Jardim','Rua São Bento','Rua dos Andradas','Rua Coral'];
@@ -455,7 +477,7 @@ async function loadRoute(coords,label){
   const raw=fromOverpass({elements:els},lat0,lon0,'');
   const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
   raw.line=coords.map(c=>[(c[1]-lon0)*kx,-(c[0]-lat0)*ky]);
-  onlyRoute(raw);return raw;
+  onlyRoute(raw);try{raw.elev=await getElev(raw)}catch(e){}return raw;
 }
 async function loadStage(line,label){
   const lat0=line[0][0],lon0=line[0][1];
@@ -464,10 +486,11 @@ async function loadStage(line,label){
   const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
   raw.line=line.map(c=>[(c[1]-lon0)*kx,-(c[0]-lat0)*ky]);
   if(!sel.wid)onlyRoute(raw);
+  try{raw.elev=await getElev(raw)}catch(e){}
   return raw;
 }
 async function loadArea(lat,lon,label){
-  const R=sel.area*500;const js=await overpass(overpassQ([[lat,lon]],R,Math.min(1200,R)),label,'free'+sel.area);return fromOverpass(js,lat,lon,'');
+  const R=sel.area*500;const js=await overpass(overpassQ([[lat,lon]],R,Math.min(1200,R)),label,'free'+sel.area);{const raw=fromOverpass(js,lat,lon,'');try{raw.elev=await getElev(raw)}catch(e){}return raw}
 }
 
 /* ================= satellite tiles ================= */
@@ -516,7 +539,7 @@ $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
 const car={x:0,y:0,a:0,vx:0,vy:0,steer:0};
 const keys={};
-let slope=0,crashes=0,sparks=[],tn=0;
+let slope=0,slopeS=0,crashes=0,sparks=[],tn=0;
 let trip=null,route=[],routeEdges=[],routeT=0,running=false,paused=true,camA=0,zoom=6,skid=[],shake=0,bumpT=0,origin=null,lookNow='map';
 
 /* ================= routing (A*) ================= */
@@ -718,7 +741,7 @@ function stepCar(dt){
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
-  if(!hand||Math.abs(vf)>.3)vf-=9.8*Math.max(-.3,Math.min(.3,slope))*0.75*dt;
+  {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
   car.a+=car.steer*CC.turn*turnK*dt*(hand?1.35:1);
@@ -929,9 +952,9 @@ function drawRouteLine(vx0,vy0,vx1,vy1){
     for(let i=1;i<route.length;i++){const a=route[i-1],b=route[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);for(let t=12-acc;t<L;t+=12){const x=a[0]+(b[0]-a[0])*t/L,y=a[1]+(b[1]-a[1])*t/L;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(.7,0);ctx.lineTo(-.5,-.7);ctx.lineTo(-.2,0);ctx.lineTo(-.5,.7);ctx.closePath();ctx.fill();ctx.restore()}acc=(acc+L)%12}}
 }
 function render(){
-  const s=Math.hypot(car.vx,car.vy);
+  const s=Math.hypot(car.vx,car.vy);slopeS+=(Math.max(-.2,Math.min(.2,slope))-slopeS)*.03;
   const base=lookNow==="map"?10:8;
-  const tz=Math.max(2.8,Math.min(base,base+1-s*0.16))*(Math.min(W,H)<500?0.85:1);zoom+=(tz-zoom)*0.04;
+  const tz=Math.max(2.8,Math.min(base,base+1-s*0.16))*(Math.min(W,H)<500?0.85:1)*(1+slopeS*1.1);zoom+=(tz-zoom)*0.04;
   const targetA=sel.cam==='heading'?-car.a-Math.PI/2:0;let da=targetA-camA;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;camA+=da*0.07;
   const sc=zoom*DPR;
   ctx.setTransform(1,0,0,1,0,0);

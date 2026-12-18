@@ -164,6 +164,9 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <h3>Tamanho de cada etapa</h3>
       <div class="row" id="stages2"></div>
       <p class="hint">Viagem mais longa que isso vira várias etapas, com teletransporte no meio.</p>
+      <h3>Quanto de mapa baixar em volta do caminho?</h3>
+      <div class="row" id="wids"></div>
+      <p class="hint">"Só a rua" baixa bem menos e é mais rápido. "Com bairro" mostra mais casas e ruas do lado.</p>
       <button class="go" id="start">Bora! 🚗</button>
     </section>
     <!-- FREE -->
@@ -376,7 +379,7 @@ function overpassQ(line,R,RB){
 async function overpass(q,label,kind){
   // progress: the server first thinks (no bytes yet), then streams; we know roughly how big each kind of map was last time
   // never goes backwards; content-length is the zipped size, so only trust it when the bytes fit inside it
-  const exp=store.get('mb_'+kind,kind==='stage'?4e6:14e6*(+kind.slice(4)||10)/10);let p=2,got0=false,t,tries=0;
+  const exp=store.get('mb_'+kind,kind.startsWith('stage')?4e6*(+kind.slice(5)||300)/300:14e6*(+kind.slice(4)||10)/10);let p=2,got0=false,t,tries=0;
   const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),p);
   const up=v=>{if(v>p){p=v;show()}};
   if(label){show();t=setInterval(()=>{if(!got0)up(Math.min(95,p+(Math.max(40,p+2)-p)*0.04))},400)}
@@ -403,7 +406,7 @@ function fromOverpass(js,lat0,lon0,name){
 }
 async function loadStage(line,label){
   const lat0=line[0][0],lon0=line[0][1];
-  const js=await overpass(overpassQ(thin(line,150),300,150),label,'stage');
+  const js=await overpass(overpassQ(thin(line,150),sel.wid,Math.round(sel.wid/2)),label,'stage'+sel.wid);
   const raw=fromOverpass(js,lat0,lon0,'');
   const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
   raw.line=line.map(c=>[(c[1]-lon0)*kx,-(c[0]-lat0)*ky]);
@@ -453,7 +456,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={stage:store.get('stage',10),area:store.get('area',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
+let sel={stage:store.get('stage',10),area:store.get('area',10),wid:store.get('wid',300),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -1033,7 +1036,7 @@ function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0
 $('carPrev').onclick=()=>{sel.car=(sel.car+CARS.length-1)%CARS.length;store.set('car2',sel.car);drawShow()};
 $('carNext').onclick=()=>{sel.car=(sel.car+1)%CARS.length;store.set('car2',sel.car);drawShow()};
 function drawMenu(){
-  opts($('stages'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('stages2'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
+  opts($('stages'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('stages2'),[1,5,10].map(k=>({id:k,n:k+' km'})),'stage');opts($('wids'),[{id:100,n:'Só a rua'},{id:300,n:'Com bairro'}],'wid');opts($('areas'),[1,5,10].map(k=>({id:k,n:k+' km'})),'area');
   opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');

@@ -1,0 +1,33 @@
+console error Failed to load resource: the server responded with a status of 404 ()
+resp 200 https://photon.komoot.io/reverse?lat=-22.9068&lon=-43.1729
+daqui(Rio): Avenida Presidente Antônio Carlos, Centro, Rio de Janeiro ✅ Daqui
+resp 200 https://photon.komoot.io/api/?limit=10&lat=-22.9068&lon=-43.1729&zoom=10&q=barra
+sugestoes barra: ["Barra da Tijuca, Rio de Janeiro Rio de Janeiro","Barra de Guaratiba, Rio de Janeiro Rio de Janeiro","Barra do Piraí, Rio de Janeiro","Barra do Piraí, Barra do Piraí Rio de Janeiro","Barra, São José dos Lopes Lima Duarte, Minas Gerais","Barra, Muriaé Minas Gerais"]
+resp 200 https://photon.komoot.io/reverse?lat=-19.8786&lon=-43.9314
+daqui(BH): Rua Conde de Monte Cristo, Ipiranga, Belo Horizonte
+resp 200 https://photon.komoot.io/api/?limit=10&lat=-19.8786&lon=-43.9314&zoom=10&q=Pra%C3%A7a%20da%20Liberdade%2C%20Be
+sugestoes: ["Supernosso Praça da Liberdade, Avenida João Pinheiro 500 Lourdes, Belo Horizonte, Minas Gerais","Praça da Liberdade, Savassi Belo Horizonte, Minas Gerais","Praça José Mendes Júnior, Savassi Belo Horizonte, Minas Gerais"]
+resp 200 https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=pt-BR&q=Pra%C3%A7a%20da%20Liber
+resp 200 https://router.project-osrm.org/route/v1/driving/-43.9314,-19.8786;-43.938041,-19.9318722?overview=full&geomet
+resp 502 https://overpass-api.de/api/interpreter
+console error Failed to load resource: the server responded with a status of 502 ()
+resp 200 https://overpass.kumi.systems/api/interpreter
+resp 504 https://maps.mail.ru/osm/tools/overpass/api/interpreter
+console error Failed to load resource: the server responded with a status of 504 (Gateway Time-out)
+resp 200 https://overpass-api.de/api/interpreter
+resp 200 https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/3096/4557.png
+resp 200 https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/3096/4559.png
+resp 200 https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/3096/4558.png
+rota load=  menuOpen= false
+game {"ways":52,"elev":[26,154,40],"route":1472,"instr":{"d":97.99966277167734,"txt":"Vire à direita","turn":90.36774990910587,"street":"Rua Jacuí","key":"72,65"},"tunnels":0}
+resp 200 https://photon.komoot.io/reverse?lat=-19.8786&lon=-43.9314
+resp 502 https://overpass-api.de/api/interpreter
+console error Failed to load resource: the server responded with a status of 502 ()
+resp 200 https://overpass.kumi.systems/api/interpreter
+resp 504 https://maps.mail.ru/osm/tools/overpass/api/interpreter
+console error Failed to load resource: the server responded with a status of 504 (Gateway Time-out)
+resp 200 https://overpass-api.de/api/interpreter
+resp 200 https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/3096/4557.png
+resp 200 https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/3095/4557.png
+livre load=  menuOpen= false
+livre game {"ways":175,"elev":[57,48,40],"bbox":[-1520,-962,602,822]}

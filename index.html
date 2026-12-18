@@ -29,6 +29,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #speed.fast b{color:#d11}
 #limit{width:52px;height:52px;border-radius:50%;background:#fff;border:6px solid #d11;display:grid;place-items:center;font-weight:800;font-size:19px;box-shadow:0 3px 10px #0004}
 #hill{background:var(--panel);border-radius:12px;padding:4px 10px;font-weight:800;font-size:15px;box-shadow:0 3px 10px #0004;display:none}
+#contra{top:calc(max(8px,env(safe-area-inset-top)) + 84px);left:50%;transform:translateX(-50%);background:#d11;color:#fff;font-weight:800;padding:6px 14px;border-radius:20px;box-shadow:0 3px 10px #0005;display:none;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.55}}
 #msg{top:32%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-weight:800;font-size:19px;opacity:0;transition:opacity .3s;text-align:center;max-width:86vw}
 #mini{top:calc(max(8px,env(safe-area-inset-top)) + 78px);left:10px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0005;position:fixed;z-index:2;pointer-events:none}
 #pause{position:fixed;z-index:3;top:max(8px,env(safe-area-inset-top));left:10px;background:var(--panel);width:44px;font-size:18px;font-weight:800;color:var(--ink)}
@@ -84,6 +86,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 <div id="info" class="hud"></div>
 <div id="spd" class="hud"><div id="speed"><b id="kmh">0</b><span>km/h</span></div><div id="limit">40</div><div id="hill"></div></div>
 <div id="msg" class="hud"></div>
+<div id="contra" class="hud">⛔ Contramão</div>
 <div id="attr">© OpenStreetMap</div>
 <div id="fade"></div>
 <button id="pause" aria-label="Menu">II</button>
@@ -123,6 +126,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <details><summary>Mais opções</summary>
       <h2>Câmera</h2><div class="row" id="cams"></div>
       <h2>Voz do GPS</h2><div class="row" id="voices"></div>
+      <h2>Som do motor</h2><div class="row" id="sounds"></div>
       <h2>Chave do Google Maps (opcional)</h2>
       <div class="row"><input type="password" id="gkey" placeholder="Cole aqui para usar o satélite do Google"></div>
       <div class="note">Sem chave, o satélite vem do Esri World Imagery. A chave fica só neste aparelho.</div>
@@ -379,7 +383,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),ctl:store.get('ctl','arrows')};
+let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -468,8 +472,45 @@ function voiceInstr(){
 }
 
 /* ================= audio fx ================= */
-let AC=null,eng=null,engG=null;
-function audioInit(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();eng=AC.createOscillator();eng.type='sawtooth';const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=420;engG=AC.createGain();engG.gain.value=0;eng.connect(f);f.connect(engG);engG.connect(AC.destination);eng.start()}AC.resume()}catch(e){}}
+let AC=null,engG=null,ENG=null;
+/* engine synth: firing pulses of a multi-cylinder engine, soft-clipped and filtered; rpm follows speed through gears */
+const ENGINES={hyper:{fire:8,idle:900,red:6800,gears:6,tone:'#'},ita:{fire:4,idle:1000,red:7800,gears:5},gt:{fire:3,idle:850,red:8000,gears:5},kart:{fire:1,idle:1800,red:13000,gears:1}};
+function audioInit(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();
+  const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);engG=master;
+  const shaper=AC.createWaveShaper(),cur=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cur[i]=Math.tanh(x*2.2)}shaper.curve=cur;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.Q.value=1.2;lp.frequency.value=600;
+  const body=AC.createBiquadFilter();body.type='peaking';body.frequency.value=140;body.gain.value=6;
+  const pre=AC.createGain();pre.gain.value=.5;
+  const mk=(type,g)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=type;gg.gain.value=g;o.connect(gg);gg.connect(pre);o.start();return{o,gg}};
+  const o1=mk('sawtooth',.55),o2=mk('square',.22),o3=mk('sine',.5),o4=mk('triangle',.25);
+  // intake / exhaust hiss
+  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+  const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;const nbp=AC.createBiquadFilter();nbp.type='bandpass';nbp.Q.value=.8;const ng=AC.createGain();ng.gain.value=0;ns.connect(nbp);nbp.connect(ng);ng.connect(lp);ns.start();
+  // a slow wobble makes it sound like real combustion instead of a pure tone
+  const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=9;lg.gain.value=4;lfo.connect(lg);lg.connect(o1.o.frequency);lg.connect(o3.o.frequency);lfo.start();
+  pre.connect(shaper);shaper.connect(body);body.connect(lp);lp.connect(master);
+  // tyre squeal
+  const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();
+  ENG={o1,o2,o3,o4,lp,ng,nbp,lfo,sg,gear:1,rpm:900,shiftT:0}}
+  AC.resume()}catch(e){}}
+function updateEngine(dt,up,vs){
+  if(!ENG)return;const E=ENGINES[CARS[sel.car].id],t=AC.currentTime,sp=Math.abs(car.vx*Math.cos(car.a)+car.vy*Math.sin(car.a)),vmax=CARS[sel.car].max;
+  const tops=[];for(let g=1;g<=E.gears;g++)tops.push(vmax*(E.gears===1?1:(.25+.75*Math.pow((g-1)/(E.gears-1),1.1))));
+  if(ENG.gear<E.gears&&sp>tops[ENG.gear-1]*.94){ENG.gear++;ENG.shiftT=.18}
+  if(ENG.gear>1&&sp<tops[ENG.gear-2]*.7)ENG.gear--;
+  ENG.shiftT-=dt;
+  const lo=ENG.gear>1?tops[ENG.gear-2]*.55:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[ENG.gear-1]-lo)));
+  let target=E.idle+(E.red-E.idle)*frac*.92+(up?E.red*.06:0);if(sp<.5)target=up?E.idle*2.2:E.idle;if(ENG.shiftT>0)target*=.78;
+  ENG.rpm+=(target-ENG.rpm)*Math.min(1,dt*(up?7:4));
+  const f=ENG.rpm/60*E.fire/2;   // firing frequency
+  const on=sel.sound!=='off'&&!paused&&running;
+  ENG.o1.o.frequency.setTargetAtTime(f,t,.03);ENG.o2.o.frequency.setTargetAtTime(f/2,t,.03);ENG.o3.o.frequency.setTargetAtTime(f*2,t,.03);ENG.o4.o.frequency.setTargetAtTime(f*1.5,t,.03);
+  ENG.lp.frequency.setTargetAtTime(Math.min(4000,250+f*(up?3.2:1.8)),t,.05);
+  ENG.nbp.frequency.setTargetAtTime(f*3,t,.05);ENG.ng.gain.setTargetAtTime(up?.25:.05,t,.05);
+  ENG.lfo.frequency.setTargetAtTime(Math.max(4,f/6),t,.1);
+  engG.gain.setTargetAtTime(on?(.045+(up?.035:0)+frac*.02)*(E.fire===1?.7:1):0,t,.05);
+  ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
+}
 function beep(f,d,v=.15){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function crash(v){crashes++;if(!AC)return;try{const n=AC.sampleRate*.25,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=900;g.gain.value=Math.min(.25,.05+v*.015);s.buffer=b;s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
 let msgT=0;function flash(t,s=2){const m=$('msg');m.textContent=t;m.style.opacity=1;msgT=s}
@@ -497,7 +538,7 @@ function stepCar(dt){
   const n=Math.ceil(Math.hypot(car.vx,car.vy)*dt/1.5)||1;
   for(let i=0;i<n;i++){car.x+=car.vx*dt/n;car.y+=car.vy*dt/n;keepOnRoad()}
   if(skid.length>300)skid.splice(0,skid.length-300);
-  if(engG){const s=Math.hypot(car.vx,car.vy);eng.frequency.value=38+s*4+(up?14:0);engG.gain.value=paused?0:.03+(up?.025:0)}
+  updateEngine(dt,up,vs);
 }
 function keepOnRoad(){
   // inside if the car centre (plus half its width) is within some road capsule
@@ -720,6 +761,11 @@ function render(){
       for(let k=1;k<lanes;k++){const off=-w.hw+w.width*k/lanes;strokeOffset(w,off)}ctx.setLineDash([])}
     else if(w.K.w>=10||w.kind==='residential'){ctx.strokeStyle=w.K.w>=10?'#f2c200':'rgba(255,255,255,.85)';if(w.K.w<10)ctx.setLineDash([3,4]);ctx.stroke(w.path);ctx.setLineDash([])}}
   if(!sat){for(const w of vw){ctx.strokeStyle=w.K.c}}
+  // one-way arrows painted on the street
+  ctx.fillStyle=sat?'rgba(255,255,255,.85)':'rgba(120,135,150,.55)';
+  for(const w of vw){if(!w.oneway)continue;let acc=10;for(let i=1;i<w.pts.length;i++){const a=w.pts[i-1],b=w.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+      for(let t=acc;t<L;t+=30){const x=a[0]+(b[0]-a[0])*t/L,y=a[1]+(b[1]-a[1])*t/L;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(2.2,0);ctx.lineTo(.6,-1.3);ctx.lineTo(.6,-.45);ctx.lineTo(-2,-.45);ctx.lineTo(-2,.45);ctx.lineTo(.6,.45);ctx.lineTo(.6,1.3);ctx.closePath();ctx.fill();ctx.restore()}
+      acc=((acc-L)%30+30)%30}}
   ctx.fillStyle='rgba(20,20,20,.25)';for(const k of skid){ctx.save();ctx.translate(k[0],k[1]);ctx.rotate(k[2]);ctx.fillRect(-2,-1,.5,.35);ctx.fillRect(-2,.65,.5,.35);ctx.restore()}
   // GPS line
   if(route.length>1){ctx.globalAlpha=.85;ctx.strokeStyle='#0b3d91';ctx.lineWidth=2.6;ctx.beginPath();route.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke();ctx.strokeStyle='#3d8bff';ctx.lineWidth=1.9;ctx.stroke();
@@ -786,7 +832,7 @@ function renderMini(){
 }
 
 /* ================= HUD ================= */
-let hudT=0,streetName='';
+let wasWrong=false,hudT=0,streetName='';
 function hud(dt){
   $('kmh').textContent=Math.round(Math.hypot(car.vx,car.vy)*3.6);
   hudT-=dt;if(hudT>0)return;hudT=.25;
@@ -796,6 +842,8 @@ function hud(dt){
     $('arrowP').setAttribute('d',instr.key==='end'?arrowPath(0):arrowPath(instr.turn));
   }else{$('gpsD').textContent=trip?'…':'Passeio livre';$('gpsT').textContent='';$('arrowP').setAttribute('d',arrowPath(0))}
   $('gpsS').textContent='Você está em: '+(streetName||'—');
+  {const sp=Math.hypot(car.vx,car.vy);let wrong=false;if(r.w>=0&&r.slack>-1&&MAP.ways[r.w].oneway&&sp>2){const d=Math.cos(Math.atan2(car.vy,car.vx)-r.a);wrong=d<-.4}
+   $('contra').style.display=wrong?'block':'none';if(wrong&&!wasWrong)speak('Atenção: contramão!');wasWrong=wrong}
   const pc=Math.round(Math.abs(slope)*100),hl=$('hill');if(pc>=3){hl.style.display='block';hl.textContent=(slope>0?'⬆ Subida ':'⬇ Descida ')+pc+'%';hl.style.color=slope>0?'#b3402a':'#1f6f4a'}else hl.style.display='none';
   if(trip){const left=routeLen(route)+trip.stages.slice(trip.stageIdx+1).reduce((s,st)=>s+st.reduce((a,c,i)=>i?a+hav(st[i-1],c):0,0),0);
     $('info').innerHTML=`Faltam <b>${fmtD(left)}</b>`+(trip.stages.length>1?`<br>Etapa ${trip.stageIdx+1}/${trip.stages.length}`:'')+(fines?`<br>Infrações: ${fines}`:'');}
@@ -852,6 +900,7 @@ function drawMenu(){
   opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
+  opts($('sounds'),[{id:'on',n:'Ligado'},{id:'off',n:'Desligado'}],'sound');
   opts($('ctls'),[{id:'arrows',n:'Setas'},{id:'wheel',n:'Volante'},{id:'tilt',n:'Inclinar o celular'}],'ctl');$('ctls').querySelectorAll('button').forEach(b=>b.addEventListener('click',applyCtl));
   $('cars').innerHTML=CARS.map((c,i)=>`<button class="carb${sel.car===i?' sel':''}" data-v="${i}" aria-label="Carro ${i+1}"><canvas width="320" height="192"></canvas></button>`).join('');
   $('cars').querySelectorAll('button').forEach((b,i)=>{const cv2=b.querySelector('canvas'),g=cv2.getContext('2d');g.translate(160,96);g.scale(CARS[i].id==="kart"?76:62,CARS[i].id==="kart"?76:62);drawCarBody(g,CARS[i].id);
@@ -920,7 +969,7 @@ function placeCenter(){
   for(const u of MAP.main){const p=MAP.nodes[u],d=p[0]**2+p[1]**2+(MAP.lat0==null?((p[0]-cxm)**2+(p[1]-cym)**2):0);if(d<bd&&MAP.adj[u].length){bd=d;best=u}}
   const p=MAP.nodes[best],q=MAP.nodes[MAP.adj[best][0].to];car.x=p[0];car.y=p[1];car.a=Math.atan2(q[1]-p[1],q[0]-p[0]);car.vx=car.vy=0;camA=sel.cam==='heading'?-car.a-Math.PI/2:0;skid=[];
 }
-function openMenu(){paused=true;$('resume').style.display=running?'block':'none';for(const k in keys)keys[k]=false;$('start').textContent=trip?'Continuar viagem':'Calcular rota e dirigir';drawMenu();$('menu').style.display='grid';if(engG)engG.gain.value=0;try{speechSynthesis.cancel()}catch(e){}}
+function openMenu(){paused=true;$('resume').style.display=running?'block':'none';for(const k in keys)keys[k]=false;$('start').textContent=trip?'Continuar viagem':'Calcular rota e dirigir';drawMenu();$('menu').style.display='grid';if(engG)engG.gain.value=0;if(ENG)ENG.sg.gain.value=0;try{speechSynthesis.cancel()}catch(e){}}
 $('to').addEventListener('input',()=>{if(trip&&!running)return;$('start').textContent='Calcular rota e dirigir';if(trip)trip=null});
 $('pause').onclick=openMenu;
 $('resume').onclick=()=>{audioInit();applyCtl();showGame()};

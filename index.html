@@ -161,9 +161,9 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <section id="vTrip" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Ir para um lugar</h2></div>
       <h3>De onde você sai?</h3>
-      <div class="row"><button class="big here" data-here="1">📍 Daqui</button><input type="text" id="from" placeholder="ou escreva um endereço"></div>
+      <div class="row"><button class="big here" data-here="1">📍 Daqui</button><input type="text" id="from" placeholder="✏️ ou escreva o lugar de onde sai"></div>
       <h3>Para onde vamos? <small style="font-weight:500;opacity:.6">(até 100 km)</small></h3>
-      <div class="row"><input type="text" id="to" placeholder="Ex.: Praça da Liberdade, BH"></div>
+      <div class="row"><input type="text" id="to" placeholder="🏁 Escreva aonde quer ir: rua, praça, escola…"></div>
       <h3>Quanto de mapa baixar em volta do caminho?</h3>
       <div class="row" id="wids"></div>
       <p class="hint">"Só o caminho" baixa só as ruas da rota, sem ruas a mais, e o carro não consegue sair dela. "Com bairro" mostra mais casas e ruas do lado.</p>
@@ -500,7 +500,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.46,W:2.0,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.43,W:1.98,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.55,W:1.76,max:30,turn:2.6,grip:11,mini:'#4a5563'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={area:store.get('area',10),wid:store.get('wid',0),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
+let sel={area:store.get('area',10),wid:store.get('wid',0),look:store.get('look3','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -1098,7 +1098,7 @@ async function playSaved(id){
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
 function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look2':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl();$('gkw').style.display=sel.look==='satgoogle'?'':'none'})}
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look3':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl();$('gkw').style.display=sel.look==='satgoogle'?'':'none'})}
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
   const id=CARS[sel.car].id,k=id==='kart'?150:105;g.translate(280,130);g.scale(k,k);drawCarBody(g,id);
@@ -1114,7 +1114,7 @@ opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,
   opts($('ctls'),[{id:'arrows',n:'Setas'},{id:'wheel',n:'Volante'},{id:'tilt',n:'Inclinar o celular'}],'ctl');
   drawShow();
 }
-$('to').value=store.get('to','');$('from').value=store.get('from','');
+
 // "Daqui" buttons: use GPS for the start point
 let useHere=false;
 document.querySelectorAll('.here').forEach(btn=>btn.onclick=()=>{

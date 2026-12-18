@@ -33,6 +33,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 @keyframes blink{50%{opacity:.55}}
 #msg{top:32%;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-weight:800;font-size:19px;opacity:0;transition:opacity .3s;text-align:center;max-width:86vw}
 #mini{top:calc(max(8px,env(safe-area-inset-top)) + 78px);left:10px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0005;position:fixed;z-index:2;pointer-events:none}
+#sug{position:fixed;z-index:60;background:#fff;border-radius:14px;box-shadow:0 8px 28px #0006;border:2px solid #e3dcc6;overflow:hidden;display:none;max-height:42vh;overflow-y:auto}
+#sug button{display:block;width:100%;text-align:left;padding:10px 14px;background:#fff;color:var(--ink);font-size:15px;font-weight:600;border-bottom:1px solid #eee6d2;line-height:1.25;border-radius:0}
+#sug button small{display:block;font-weight:500;opacity:.65;font-size:12px}
 #srchB{position:fixed;z-index:3;left:10px;top:calc(max(8px,env(safe-area-inset-top)) + 204px);width:48px;height:48px;border-radius:50%;background:#3d8bff;color:#fff;font-size:22px;box-shadow:0 3px 10px #0005;border:2px solid #fff;display:none}
 body.playing #srchB{display:block}
 #srch{position:fixed;inset:0;z-index:7;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:70px 14px 0}
@@ -355,7 +358,9 @@ async function fetchJSON(url,opt,label,onBytes){
   for(;;){const{done,value}=await rd.read();if(done)break;got+=value.length;txt+=dec.decode(value,{stream:true});if(onBytes)onBytes(got,+res.headers.get('content-length')||0);else if(label)say(label+'… '+(got/1048576).toFixed(1)+' MB')}
   return JSON.parse(txt);
 }
+const picked=new Map();
 async function geocode(q){
+  if(picked.has(q)){const o=picked.get(q);return{lat:+o.lat,lon:+o.lon,name:o.display_name.split(',').slice(0,2).join(',')}}
   const js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=pt-BR&q='+encodeURIComponent(q),{},'');
   if(!js.length)throw new Error('não achei "'+q+'"');
   return{lat:+js[0].lat,lon:+js[0].lon,name:js[0].display_name.split(',').slice(0,2).join(',')};
@@ -982,7 +987,7 @@ requestAnimationFrame(frame);
   M.textContent='Procurando…';$('srchGo').disabled=true;
   try{
    const kx=Math.cos(MAP.lat0*Math.PI/180)*111320,ky=110540,[clat,clon]=w2ll(car.x,car.y),dl=0.12,dn=dl/Math.cos(clat*Math.PI/180);
-   const js=await fetchJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=pt-BR&viewbox=${clon-dn},${clat+dl},${clon+dn},${clat-dl}&q=${encodeURIComponent(q)}`,{},'');
+   const js=picked.has(q)?[picked.get(q)]:await fetchJSON(`https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=pt-BR&viewbox=${clon-dn},${clat+dl},${clon+dn},${clat-dl}&q=${encodeURIComponent(q)}`,{},'');
    if(!js.length){M.textContent='Não achei esse lugar. Tente escrever a rua e a cidade.';return}
    let hit=null,far=null;
    for(const o of js){const x=(+o.lon-MAP.lon0)*kx,y=-(+o.lat-MAP.lat0)*ky;
@@ -994,6 +999,30 @@ requestAnimationFrame(frame);
   }catch(e){M.textContent='Não deu: '+blocked(e)+'.'}
   finally{$('srchGo').disabled=false}};
  $('srchGo').onclick=go;Q.addEventListener('keydown',e=>{if(e.key==='Enter')go()});}
+
+/* ================= address suggestions (autocomplete, biased to nearby places) ================= */
+{const box=document.createElement('div');box.id='sug';document.body.appendChild(box);let cur=null,tm=0,seq=0;
+ const ref=()=>{if(origin)return[origin.lat,origin.lon];if(MAP&&MAP.lat0!=null)return running?w2ll(car.x,car.y):[MAP.lat0,MAP.lon0];return store.get('lastll',null)};
+ const hide=()=>{box.style.display='none';box.innerHTML=''};
+ const show=(inp,list,rf)=>{
+  if(!list.length){hide();return}
+  box.innerHTML='';
+  for(const o of list){const b=document.createElement('button');const parts=o.display_name.split(',');
+   const d=rf?hav(rf,[+o.lat,+o.lon]):null;
+   b.innerHTML='<b></b><small></small>';b.firstChild.textContent=parts.slice(0,2).join(',');b.lastChild.textContent=parts.slice(2,5).join(',')+(d!=null?' · '+fmtD(d):'');
+   b.onpointerdown=e=>{e.preventDefault();const t=parts.slice(0,2).join(',').trim();picked.set(t,o);inp.value=t;inp.dispatchEvent(new Event('input'));hide();store.set('lastll',[+o.lat,+o.lon])};
+   box.appendChild(b)}
+  const r=inp.getBoundingClientRect();box.style.left=r.left+'px';box.style.width=r.width+'px';
+  const below=innerHeight-r.bottom;if(below>180){box.style.top=r.bottom+4+'px';box.style.bottom='auto'}else{box.style.bottom=innerHeight-r.top+4+'px';box.style.top='auto'}
+  box.style.display='block'};
+ const ask=async inp=>{const q=inp.value.trim();if(q.length<3||picked.has(q)){hide();return}
+  const my=++seq,rf=ref();let vb='';if(rf){const dl=0.25,dn=dl/Math.cos(rf[0]*Math.PI/180);vb=`&viewbox=${rf[1]-dn},${rf[0]+dl},${rf[1]+dn},${rf[0]-dl}`}
+  try{const js=await fetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=pt-BR'+vb+'&q='+encodeURIComponent(q),{},'');if(my!==seq||cur!==inp)return;
+   if(rf)js.sort((a,b)=>hav(rf,[+a.lat,+a.lon])-hav(rf,[+b.lat,+b.lon]));show(inp,js,rf)}catch(e){hide()}};
+ for(const id of['from','to','freeAt','srchQ']){const inp=$(id);inp.setAttribute('autocomplete','off');
+  inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
+  inp.addEventListener('focus',()=>{cur=inp});inp.addEventListener('blur',()=>setTimeout(hide,200))}
+ addEventListener('resize',hide)}
 /* ================= input ================= */
 const KM={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'hand'};
 addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;const k=KM[e.code];if(k){keys[k]=true;e.preventDefault();audioInit()}

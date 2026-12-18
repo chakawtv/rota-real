@@ -23,7 +23,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #info{top:calc(max(8px,env(safe-area-inset-top)) + 78px);right:10px;background:var(--panel);padding:6px 12px;border-radius:12px;text-align:right;font-weight:600;box-shadow:0 3px 10px #0003;font-size:14px}
 #info b{font-size:18px;font-weight:800}
 #info:empty{display:none}
-#spd{left:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
+#spd{left:12px;bottom:calc(178px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
 #speed{background:var(--panel);border-radius:50%;width:80px;height:80px;display:grid;place-content:center;text-align:center;box-shadow:0 3px 10px #0004}
 #speed b{font-size:30px;font-weight:800;line-height:1}#speed span{font-size:13px}
 #speed.fast b{color:#d11}
@@ -33,13 +33,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #mini{top:calc(max(8px,env(safe-area-inset-top)) + 78px);left:10px;width:116px;height:116px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 10px #0005;position:fixed;z-index:2;pointer-events:none}
 #pause{position:fixed;z-index:3;top:max(8px,env(safe-area-inset-top));left:10px;background:var(--panel);width:44px;font-size:18px;font-weight:800;color:var(--ink)}
 #attr{position:fixed;z-index:2;right:6px;bottom:2px;font-size:10px;color:#fff;text-shadow:0 0 3px #000;pointer-events:none}
-#pad{position:fixed;inset:auto 0 0 0;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;padding:12px 12px max(16px,env(safe-area-inset-bottom));pointer-events:none}
-#pad .g{display:flex;gap:10px;pointer-events:auto;align-items:flex-end}
-.k{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.85);color:var(--ink);font-size:28px;font-weight:800;box-shadow:0 3px 10px #0005;user-select:none;-webkit-user-select:none;touch-action:none;display:grid;place-items:center;line-height:1.1}
-.k.on{background:#fff;transform:scale(.93)}
-.k.gas{background:#1f6f4a;color:#fff;width:88px;height:100px;border-radius:20px;font-size:14px}
-.k.brk{background:#c0392b;color:#fff;font-size:13px}
-.k.hb{width:56px;height:56px;font-size:12px}
+#pad{position:fixed;inset:auto 0 0 0;z-index:3;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px max(14px,env(safe-area-inset-bottom));pointer-events:none}
+#pad .g{display:flex;gap:12px;pointer-events:auto;align-items:flex-end}
+.k{user-select:none;-webkit-user-select:none;touch-action:none;display:grid;place-items:center;padding:0;border-radius:22px;
+  background:linear-gradient(180deg,rgba(40,48,62,.62),rgba(18,22,30,.72));border:2px solid rgba(255,255,255,.28);box-shadow:0 6px 16px #0006,inset 0 1px 0 rgba(255,255,255,.25);color:#fff;transition:transform .06s,box-shadow .06s}
+.k svg{width:60%;height:60%;pointer-events:none}
+.k.on{transform:scale(.92);border-color:#fff;box-shadow:0 2px 8px #0006,0 0 0 4px rgba(255,255,255,.18)}
+.arr{width:88px;height:88px}
+.ped{position:relative;width:78px;border-radius:16px 16px 20px 20px;background:linear-gradient(180deg,#5a626e,#2b3038);border:2px solid rgba(255,255,255,.35)}
+.ped svg{width:100%;height:100%}
+.ped.gas{height:138px}.ped.brk{height:96px;width:86px}
+.ped.on{transform:scale(.94) perspective(300px) rotateX(18deg)}
+.ped.gas.on{box-shadow:0 0 0 4px rgba(80,220,120,.45),0 2px 8px #0006}.ped.brk.on{box-shadow:0 0 0 4px rgba(255,80,80,.45),0 2px 8px #0006}
+.k.hb{width:64px;height:64px;border-radius:50%;position:absolute;right:calc(100% - 86px);bottom:112px}
+.hb.on{box-shadow:0 0 0 4px rgba(255,190,40,.55),0 2px 8px #0006}
+#rgt{position:relative}
+.lbl{position:absolute;bottom:5px;left:0;right:0;font-size:10px;font-weight:800;letter-spacing:.5px;opacity:.85;text-align:center;pointer-events:none}
+#wheel{width:150px;height:150px;border-radius:50%;background:none;border:0;box-shadow:none;display:none}
+#wheel svg{width:100%;height:100%;filter:drop-shadow(0 6px 10px #0007)}
+#tiltI{display:none;width:120px;height:58px;font-size:13px;font-weight:800;border-radius:30px}
+#pad.wheel .arr{display:none}#pad.wheel #wheel{display:grid}
+#pad.tilt .arr{display:none}#pad.tilt #tiltI{display:grid}
 .ovl{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:rgba(13,28,36,.6);padding:14px;overflow:auto}
 .card{background:#fbfbf2;color:var(--ink);border-radius:18px;max-width:580px;width:100%;padding:20px;box-shadow:0 10px 40px #0007}
 .card h1{font-size:42px;line-height:1.05;margin:0 0 4px;font-weight:800}
@@ -60,7 +74,7 @@ input[type=text],input[type=password]{font:inherit;font-size:16px;padding:10px 1
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 #fade{position:fixed;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;font-weight:800;font-size:24px;color:var(--ink);text-align:center;padding:20px}
 @media(hover:hover) and (pointer:fine){#pad{display:none}#spd{bottom:24px}}
-@media(max-height:500px){#mini{width:86px;height:86px}.k{width:60px;height:60px}.k.gas{width:72px;height:80px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
+@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:84px;width:54px;height:54px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
 </style>
 </head>
 <body>
@@ -74,12 +88,23 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 <div id="fade"></div>
 <button id="pause" aria-label="Menu">II</button>
 <div id="pad">
-  <div class="g"><button class="k" data-k="left" aria-label="Esquerda">◀</button><button class="k" data-k="right" aria-label="Direita">▶</button></div>
-  <div class="g"><button class="k hb" data-k="hand" aria-label="Freio de mão">FREIO<br>MÃO</button><button class="k brk" data-k="down" aria-label="Freio e ré">FREIO<br>RÉ</button><button class="k gas" data-k="up" aria-label="Acelerar">ACELERAR</button></div>
+  <div class="g" id="lft">
+    <button class="k arr" data-k="left" aria-label="Virar à esquerda"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="k arr" data-k="right" aria-label="Virar à direita"><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="k" id="wheel" aria-label="Volante"><svg viewBox="-50 -50 100 100"><g id="wheelG"><circle r="44" fill="none" stroke="#22262e" stroke-width="10"/><circle r="44" fill="none" stroke="#3b414c" stroke-width="5"/><path d="M-40 4 L-12 8 L-8 22 L8 22 L12 8 L40 4" fill="none" stroke="#22262e" stroke-width="9" stroke-linejoin="round"/><circle r="12" fill="#2b3038" stroke="#555d69" stroke-width="2"/><rect x="-3" y="-47" width="6" height="8" rx="2" fill="#d6127e"/></g></svg></button>
+    <div class="k" id="tiltI">📱 Incline</div>
+  </div>
+  <div class="g" id="rgt">
+    <button class="k hb" data-k="hand" aria-label="Freio de mão"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none" stroke="#ffc83a" stroke-width="2.2"/><path d="M5 6.5a9.5 9.5 0 0 0 0 11M19 6.5a9.5 9.5 0 0 1 0 11" fill="none" stroke="#ffc83a" stroke-width="2.2" stroke-linecap="round"/><text x="12" y="16" text-anchor="middle" font-size="10" font-weight="800" fill="#ffc83a" font-family="sans-serif">P</text></svg></button>
+    <button class="k ped brk" data-k="down" aria-label="Freio e ré"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#ff5050"/></svg><span class="lbl">FREIO</span></button>
+    <button class="k ped gas" data-k="up" aria-label="Acelerar"><svg viewBox="0 0 80 140" preserveAspectRatio="none"><rect x="10" y="10" width="60" height="120" rx="10" fill="#1b1f25"/><rect x="16" y="18" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="32" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="46" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="60" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="74" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="88" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="102" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="16" y="116" width="48" height="7" rx="3.5" fill="#3a414c"/><rect x="10" y="10" width="60" height="6" rx="3" fill="#3fe07a"/></svg><span class="lbl">ACELERA</span></button>
+  </div>
+</div>
 </div>
 
 <div id="menu" class="ovl">
   <div class="card">
+    <button class="go" id="resume" style="display:none;margin:0 0 14px">▶ Continuar dirigindo</button>
     <h1>Rota <span>Real</span></h1>
     <p>Dirija de verdade pelas ruas, de onde você está até onde quiser. O GPS mostra o caminho.</p>
     <h2>Saída</h2>
@@ -93,6 +118,8 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <div class="row" id="looks"></div>
     <h2>Carro</h2>
     <div class="row" id="cars"></div>
+    <h2>Direção</h2>
+    <div class="row" id="ctls"></div>
     <details><summary>Mais opções</summary>
       <h2>Câmera</h2><div class="row" id="cams"></div>
       <h2>Voz do GPS</h2><div class="row" id="voices"></div>
@@ -352,7 +379,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'hyper',L:4.5,W:2.1,max:33,turn:2.4,grip:9,mini:'#1d3f8f'},{id:'ita',L:4.5,W:2.0,max:31,turn:2.6,grip:9.5,mini:'#d01818'},{id:'gt',L:4.6,W:2.0,max:30,turn:2.6,grip:11,mini:'#c9ced6'},{id:'kart',L:2.3,W:1.5,max:20,turn:3.4,grip:12,mini:'#2dbb4e'}];
 const LOOKS=[{id:'map',n:'Desenho'},{id:'sat',n:'Satélite'},{id:'satgoogle',n:'Satélite Google (chave)'}];
-let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on')};
+let sel={stage:store.get('stage',10),look:store.get('look2','map'),car:Math.min(3,store.get('car2',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -459,7 +486,7 @@ function stepCar(dt){
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),6*dt);
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
   if(!hand||Math.abs(vf)>.3)vf-=9.8*Math.max(-.3,Math.min(.3,slope))*0.75*dt;
-  const st=(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
+  const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
   car.a+=car.steer*CC.turn*turnK*dt*(hand?1.35:1);
   vs*=Math.exp(-(hand?1.2:CC.grip)*dt);
@@ -774,9 +801,21 @@ addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;c
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 document.querySelectorAll('#pad .k').forEach(b=>{const k=b.dataset.k;
-  const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');audioInit();try{b.setPointerCapture(e.pointerId)}catch(_){}};
+  const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');audioInit();try{navigator.vibrate&&navigator.vibrate(12)}catch(_){};try{b.setPointerCapture(e.pointerId)}catch(_){}};
   const off=()=>{keys[k]=false;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault())});
+
+/* steering wheel and tilt give an analog value -1..1 */
+let steerAxis=null;
+{const wh=$('wheel'),g=$('wheelG');let id=null,cx=0,cy=0,a0=0,ang=0;
+ const set=a=>{ang=Math.max(-130,Math.min(130,a));g.setAttribute('transform',`rotate(${ang})`);steerAxis=ang/110;if(Math.abs(steerAxis)>1)steerAxis=Math.sign(steerAxis)};
+ wh.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();id=e.pointerId;const r=wh.getBoundingClientRect();cx=r.left+r.width/2;cy=r.top+r.height/2;a0=Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI-ang;try{wh.setPointerCapture(id)}catch(_){}});
+ wh.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;let a=Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI-a0;while(a>180)a-=360;while(a<-180)a+=360;set(a)});
+ const up=()=>{id=null;const back=()=>{if(id!==null)return;set(ang*0.6);if(Math.abs(ang)>1)requestAnimationFrame(back);else{set(0);steerAxis=sel.ctl==='wheel'?0:steerAxis}};back()};
+ wh.addEventListener('pointerup',up);wh.addEventListener('pointercancel',up);}
+addEventListener('deviceorientation',e=>{if(sel.ctl!=='tilt')return;const land=Math.abs(window.orientation||0)===90||innerWidth>innerHeight;let v=land?(e.beta||0)*((window.orientation||90)===90?1:-1):(e.gamma||0);steerAxis=Math.max(-1,Math.min(1,v/28))});
+function applyCtl(){const p=$('pad');p.classList.toggle('wheel',sel.ctl==='wheel');p.classList.toggle('tilt',sel.ctl==='tilt');steerAxis=sel.ctl==='arrows'?null:0;
+  if(sel.ctl==='tilt'&&window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}
 
 /* ================= menu ================= */
 function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
@@ -786,6 +825,7 @@ function drawMenu(){
   opts($('looks'),LOOKS,'look');
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
+  opts($('ctls'),[{id:'arrows',n:'Setas'},{id:'wheel',n:'Volante'},{id:'tilt',n:'Inclinar o celular'}],'ctl');$('ctls').querySelectorAll('button').forEach(b=>b.addEventListener('click',applyCtl));
   $('cars').innerHTML=CARS.map((c,i)=>`<button class="carb${sel.car===i?' sel':''}" data-v="${i}" aria-label="Carro ${i+1}"><canvas width="160" height="96"></canvas></button>`).join('');
   $('cars').querySelectorAll('button').forEach((b,i)=>{const cv2=b.querySelector('canvas'),g=cv2.getContext('2d');g.translate(80,48);g.scale(CARS[i].id==="kart"?38:30,CARS[i].id==="kart"?38:30);drawCarBody(g,CARS[i].id);
     b.onclick=()=>{sel.car=i;store.set('car2',i);drawMenu()}});
@@ -853,10 +893,11 @@ function placeCenter(){
   for(const u of MAP.main){const p=MAP.nodes[u],d=p[0]**2+p[1]**2+(MAP.lat0==null?((p[0]-cxm)**2+(p[1]-cym)**2):0);if(d<bd&&MAP.adj[u].length){bd=d;best=u}}
   const p=MAP.nodes[best],q=MAP.nodes[MAP.adj[best][0].to];car.x=p[0];car.y=p[1];car.a=Math.atan2(q[1]-p[1],q[0]-p[0]);car.vx=car.vy=0;camA=sel.cam==='heading'?-car.a-Math.PI/2:0;skid=[];
 }
-function openMenu(){paused=true;for(const k in keys)keys[k]=false;$('start').textContent=trip?'Continuar viagem':'Calcular rota e dirigir';drawMenu();$('menu').style.display='grid';if(engG)engG.gain.value=0;try{speechSynthesis.cancel()}catch(e){}}
+function openMenu(){paused=true;$('resume').style.display=running?'block':'none';for(const k in keys)keys[k]=false;$('start').textContent=trip?'Continuar viagem':'Calcular rota e dirigir';drawMenu();$('menu').style.display='grid';if(engG)engG.gain.value=0;try{speechSynthesis.cancel()}catch(e){}}
 $('to').addEventListener('input',()=>{if(trip&&!running)return;$('start').textContent='Calcular rota e dirigir';if(trip)trip=null});
 $('pause').onclick=openMenu;
-drawMenu();
+$('resume').onclick=()=>{audioInit();applyCtl();showGame()};
+drawMenu();applyCtl();
 MAP=buildMap(demoCity());placeCenter();
 window.__game={car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
 }

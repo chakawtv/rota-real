@@ -22,6 +22,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #gpsS{font-size:13px;opacity:.85}
 #info{top:calc(max(8px,env(safe-area-inset-top)) + 78px);right:10px;background:var(--panel);padding:6px 12px;border-radius:12px;text-align:right;font-weight:600;box-shadow:0 3px 10px #0003;font-size:14px}
 #info b{font-size:18px;font-weight:800}
+#info:empty{display:none}
 #spd{left:12px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
 #speed{background:var(--panel);border-radius:50%;width:80px;height:80px;display:grid;place-content:center;text-align:center;box-shadow:0 3px 10px #0004}
 #speed b{font-size:30px;font-weight:800;line-height:1}#speed span{font-size:13px}
@@ -171,8 +172,24 @@ function buildMap(raw){
     const w=m.ways[r.w];
     m.signs.push({type:s.type,x:r.x,y:r.y,a:r.a,hw:w.hw,phase:(sid++*7.3)%24,last:-99,dir:s.dir||''});
   }
+  m.fakeHouses=m.bld.length<m.ways.length*0.3;m.hcache=new Map();
   m.elev=raw.elev||null;if(m.elev)m.shade=makeShade(m);
   return m;
+}
+function housesFor(m,cx,cy){
+  const key=cx+','+cy;let H=m.hcache.get(key);if(H)return H;H=[];m.hcache.set(key,H);
+  const L=m.rgrid.get(key);if(!L)return H;const R=rng(cx*73856093^cy*19349663);
+  for(const[a,b,wi]of L){const w=m.ways[wi];if(!/residential|tertiary|secondary|service/.test(w.kind))continue;
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<10)continue;const ux=dx/len,uy=dy/len,ang=Math.atan2(dy,dx);
+    for(let t=6;t<len-6;t+=11+R()*3)for(const side of[1,-1]){
+      const off=w.hw+2+R()*1.5,hw=4+R()*2,hd=4.5+R()*3;
+      const px=a[0]+ux*t-uy*side*(off+hd),py=a[1]+uy*t+ux*side*(off+hd);
+      if(Math.floor(px/m.G)!==cx||Math.floor(py/m.G)!==cy)continue;
+      // keep clear of every street and of other houses
+      let ok=true;for(const[qx,qy]of[[px,py],[px+ux*hw,py+uy*hw],[px-ux*hw,py-uy*hw],[px-uy*side*hd,py+ux*side*hd]]){const r=nearestRoadIn(m,qx,qy);if(r.w>=0&&r.slack>-1.5){ok=false;break}}
+      if(!ok)continue;for(const h of H)if(Math.hypot(h.x-px,h.y-py)<9){ok=false;break}if(!ok)continue;
+      H.push({x:px,y:py,a:ang,w:hw,d:hd,col:PASTEL[(R()*PASTEL.length)|0],roof:R()<.5})}}
+  return H;
 }
 function segRectDist(a,b,rx,ry,s){ // rough: distance from segment to rect centre minus half diagonal
   const cx=rx+s/2,cy=ry+s/2,dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((cx-a[0])*dx+(cy-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));
@@ -424,7 +441,7 @@ function stepCar(dt){
   const{up,down,left,right,hand}=keys;
   const fx=Math.cos(car.a),fy=Math.sin(car.a);
   let vf=car.vx*fx+car.vy*fy,vs=-car.vx*fy+car.vy*fx;
-  const maxF=36;
+  const maxF=28;
   if(up)vf+=(vf<0?14:(vf<maxF?8.5*(1-vf/(maxF*1.05)):0))*dt*1.4;
   if(down)vf-=(vf>0.5?20:6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
@@ -610,6 +627,9 @@ function render(){
     const bl=[...bset].map(i=>MAP.bld[i]);ctx.fillStyle='rgba(70,80,90,.18)';
     for(const b of bl){ctx.save();ctx.translate(1.4,1.4);ctx.fill(b.path);ctx.restore()}
     ctx.lineWidth=.35;ctx.strokeStyle='rgba(90,80,90,.35)';for(const b of bl){ctx.fillStyle=b.col;ctx.fill(b.path);ctx.stroke(b.path)}}
+  if(!sat&&MAP.fakeHouses){const G=MAP.G;for(let gx=Math.floor(vx0/G);gx<=Math.floor(vx1/G);gx++)for(let gy=Math.floor(vy0/G);gy<=Math.floor(vy1/G);gy++){
+      for(const h of housesFor(MAP,gx,gy)){ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.a);ctx.fillStyle='rgba(70,80,90,.18)';ctx.fillRect(-h.w+1,-h.d+1,h.w*2,h.d*2);ctx.fillStyle=h.col;ctx.fillRect(-h.w,-h.d,h.w*2,h.d*2);
+        ctx.strokeStyle='rgba(90,80,90,.35)';ctx.lineWidth=.35;ctx.strokeRect(-h.w,-h.d,h.w*2,h.d*2);if(h.roof){ctx.beginPath();ctx.moveTo(-h.w,0);ctx.lineTo(h.w,0);ctx.stroke()}ctx.restore()}}}
   const isc=Math.max(1,5/zoom);
   for(const sg of MAP.signs)if(sg.x>vx0&&sg.x<vx1&&sg.y>vy0&&sg.y<vy1&&sg.type==='crossing')drawSign(ctx,sg,isc);
   for(const sg of MAP.signs)if(sg.x>vx0&&sg.x<vx1&&sg.y>vy0&&sg.y<vy1&&sg.type!=='crossing')drawSign(ctx,sg,isc);

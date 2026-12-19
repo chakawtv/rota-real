@@ -251,7 +251,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ROOFS=['#d9694a','#c8553d','#e07b5a','#8096b0','#b8614a','#9a6a8a'];
 const PASTEL=['#ffd6d6','#ffe7b8','#d9f2c7','#cfe6ff','#e6d6ff','#ffd9ef','#fff3c4','#d4f5ef'];
 const KINDS={motorway:{w:17,lim:100,c:'#f2a33a',v:27},trunk:{w:15,lim:80,c:'#f7c04a',v:22},primary:{w:13,lim:60,c:'#fde68a',v:16},secondary:{w:11,lim:50,c:'#ffffff',v:14},tertiary:{w:10,lim:40,c:'#ffffff',v:12},residential:{w:8,lim:30,c:'#ffffff',v:9},service:{w:5.5,lim:20,c:'#ffffff',v:6},raceway:{w:13,lim:400,c:'#c9ccd3',v:80}};
-const WS=1.55; // roads drawn/driven 55% wider so turns are comfortable
+let WS=1.9; // roads drawn/driven wider so kids can turn (easy mode: even wider); two-way streets stay two-way
 function kindOf(h){h=(h||'').replace('_link','');if(h==='unclassified'||h==='living_street'||h==='road')return'residential';return KINDS[h]?h:'service'}
 
 let MAP=null;
@@ -278,7 +278,7 @@ function buildMap(raw){
       const src=w.pts,d=[src[0]];for(let i=1;i<src.length;i++){const a=src[i-1],b=src[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/25);for(let k=1;k<=n;k++)d.push(k===n?b:[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
       w.pts=d}
     const kind=kindOf(w.kind),K=KINDS[kind];
-    let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(30,(ln*3.3+1.5)*WS));
+    WS=sel.facil==='on'?2.4:1.9;let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(36,(ln*3.3+1.5)*WS));
     if(kind==='raceway')width=sel.facil==='on'?36:28; // wide enough for kids to steer
     if(w.oneway&&!ln)width=Math.max(7,width*0.85);
     const path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
@@ -875,6 +875,7 @@ function stepCar(dt){
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
   autoB=false;
+  if(easy&&vf>6){const vt=curveSpeed(fx,fy,vf);if(vf>vt){vf=Math.max(vt,vf-14*dt);autoB=true}}
   if(easy&&vf>6){ // automatic brake: look ahead along the nose; if the road ends inside the stopping distance, slow down (never below 6 m/s)
     const D=vf*.8+vf*vf/36;for(let d=6;d<=D+6;d+=4){if(!onRoadAt(car.x+fx*d,car.y+fy*d,1.6)){vf=Math.max(6,vf-(26*dt));autoB=true;break}}}
   if(inPit&&vf>maxF)vf-=(vf-maxF)*Math.min(1,6*dt);
@@ -894,6 +895,16 @@ function stepCar(dt){
   logStep(dt,up,down,vf);updateEngine(dt,up,vs);
 }
 let autoB=false,contact=false;
+/* easy mode: slow down before bends. Walk the road ahead, measure how sharply it turns, and cap speed so a bend of radius R is taken at about sqrt(6*R) m/s */
+function curveSpeed(fx,fy,vf){
+  let bw=-1,bi=0,bd=1e9;const G=MAP.G,cx=Math.floor(car.x/G),cy=Math.floor(car.y/G);
+  for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){const L=MAP.rgrid.get(gx+','+gy);if(!L)continue;for(const[a,b,wi]of L){if(MAP.ways[wi].pitlane)continue;const mx=(a[0]+b[0])/2-car.x,my=(a[1]+b[1])/2-car.y,d=mx*mx+my*my;if(d<bd){bd=d;bw=wi;bi=[a,b]}}}
+  if(bw<0)return 99;const P=MAP.ways[bw].pts;let i=0,m=1e9;for(let k=0;k<P.length;k++){const d=(P[k][0]-bi[0][0])**2+(P[k][1]-bi[0][1])**2;if(d<m){m=d;i=k}}
+  const dir=(bi[1][0]-bi[0][0])*fx+(bi[1][1]-bi[0][1])*fy>=0?1:-1,look=25+vf*2.2;let a0=null,dist=0,kap=0,prev=null;
+  for(let k=i;k>=0&&k<P.length-1+(dir<0?1:0)&&dist<look;k+=dir){const a=P[k],b=P[k+dir];if(!b)break;const l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.01)continue;const an=Math.atan2(b[1]-a[1],b[0]-a[0]);
+    if(a0===null)a0=an;else{let d=an-a0;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;if(dist>8)kap=Math.max(kap,Math.abs(d)/dist)}dist+=l}
+  if(kap<.004)return 99;return Math.max(7,Math.sqrt(6/kap))}
+
 function onRoadAt(x,y,m){const G=MAP.G,cx=Math.floor(x/G),cy=Math.floor(y/G);
   for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){const L=MAP.rgrid.get(gx+','+gy);if(!L)continue;
     for(const[a,b,wi]of L){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));if(Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y)<MAP.ways[wi].hw-m)return true}}
@@ -1253,8 +1264,8 @@ function pistaDeco(w){
   // ---- pit lane: parallel lane with a smooth entry and exit
   const ENT=-16,A=-6,B=14,EXT=24,off0=hw+9.5,sm=x=>x*x*(3-2*x);
   const prof=k=>k<A?sm(Math.max(0,(k-ENT)/(A-ENT))):k>B?sm(Math.max(0,1-(k-B)/(EXT-B))):1;
-  const cen=[],wall=[];for(let k=ENT;k<=EXT;k++){const f=prof(k),o=pitSd*(hw-1+(off0-hw+1)*f);cen.push(pt(k,o));wall.push(pt(k,pitSd*(hw+3.6+(off0-hw-3.6)*f*0+0)))}
-  line(cen,'#f2f2f2',10.6,null,'ground');line(cen,'#5a5f69',9,null,'ground');line(cen,'rgba(255,255,255,.7)',.35,[3,3],'ground');
+  const cen=[],wall=[];for(let k=ENT;k<=EXT;k++){const f=prof(k),o=pitSd*(hw-5+(off0-hw+5)*f);cen.push(pt(k,o));wall.push(pt(k,pitSd*(hw+3.6+(off0-hw-3.6)*f*0+0)))}
+  line(cen.slice(4,-4),'#f2f2f2',10.6,null,'ground');line(cen,'#5a5f69',9,null,'ground');line(cen,'rgba(255,255,255,.7)',.35,[3,3],'ground');
   // pit wall between track and pit lane
   const pw=[];for(let k=A+2;k<=B-2;k++)pw.push(pt(k,pitSd*(hw+3.4)));line(pw,'#c9ced6',1.2,null,'ground');line(pw,'#e5484d',.5,[4,4],'ground');
   // garages behind the pit lane (door side faces the lane)
@@ -1262,7 +1273,7 @@ function pistaDeco(w){
     rect(k,pitSd*(off0+13.5),13.5,8.5,'#e9e7e1','rgba(0,0,0,.28)',.3);rect(k,pitSd*(off0+10.6),11.5,1.6,col,null,0);
     rect(k,pitSd*(off0+15.2),12,4.5,'#d7d4cc',null,0)}
   // pit entry / exit signs (small coloured blocks)
-  for(const k of[ENT+2,EXT-2])rect(k,pitSd*(hw-1+(off0-hw+1)*prof(k)+8),1.2,3,k<0?'#16a34a':'#dc2626','#fff',.2); // beside the lane, never across it
+  for(const k of[ENT+2,EXT-2])rect(k,pitSd*(hw-5+(off0-hw+5)*prof(k)+8),1.2,3,k<0?'#16a34a':'#dc2626','#fff',.2); // beside the lane, never across it
   // ---- main grandstand opposite the pit lane + canopy
   for(let k=-10;k<=10;k+=2){const col=TEAMS[(k/2+20)%TEAMS.length];rect(k,stSd*(hw+13),26,9,'#cfd3da','rgba(0,0,0,.25)',.3);
     for(let r=0;r<3;r++)rect(k,stSd*(hw+9.5+r*3),24,2.4,r%2?col:'#f8fafc',null,0)}
@@ -1301,7 +1312,7 @@ function pistaDeco(w){
   // fans (fixed positions, they only bounce)
   for(let k=0;k<n;k+=3){if(gap(k)||rg()<.45)continue;const sd=rg()<.5?-1:1;for(let q=0;q<3;q++){const o=hw+4+rg()*3,al=(rg()-.5)*10,c=pt(k+Math.round(al/14),sd*o);D.crowd.push({x:c[0],y:c[1],c:CROWD[Math.floor(rg()*CROWD.length)],ph:rg()*6.28})}}
   // ---- drivable pit lane (80 km/h)
-  {const pp=[];for(let k=ENT;k<=EXT;k++){if(prof(k)>.12)pp.push(pt(k,pitSd*(hw-1+(off0-hw+1)*prof(k))))}
+  {const pp=[];for(let k=ENT;k<=EXT;k++){if(prof(k)>.12)pp.push(pt(k,pitSd*(hw-5+(off0-hw+5)*prof(k))))}
    const wi=MAP.ways.length,width=9,K=KINDS.raceway,path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
    cen.forEach((p,i)=>{i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]);bx0=Math.min(bx0,p[0]);by0=Math.min(by0,p[1]);bx1=Math.max(bx1,p[0]);by1=Math.max(by1,p[1])});
    MAP.ways.push({pts:cen,kind:'raceway',K,width,hw:width/2,name:'Pit lane',path,bb:[bx0,by0,bx1,by1],oneway:false,tun:false,lim:80,limTagged:true,lanes:0,pitlane:true});

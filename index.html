@@ -1246,9 +1246,11 @@ function pistaDeco(w){
   for(const sd of[-1,1]){let run=[],runs=[];for(let k=0;k<=n;k++){if(sd===pitSd&&gap(k)){if(run.length)runs.push(run);run=[]}else run.push(k)}if(run.length)runs.push(run);
     for(const r of runs){if(r.length<2)continue;line(r.map(k=>pt(k,sd*(hw-.35))),'#fff',.45,null,'ground');line(r.map(k=>pt(k,sd*(hw+1.6))),'#aab0b8',1.1,null,'ground')}}
   const tn=new Array(n).fill(0);for(let k=0;k<n;k++)tn[k]=turn(k);
-  const sm2=k=>{let t=0;for(let q=-2;q<=2;q++)t+=tn[((k+q)%n+n)%n];return t/5};
-  for(let k=0;k<n;){const d=sm2(k);if(Math.abs(d)<.06||gap(k)){k++;continue}const sg=Math.sign(d);let e=k;while(e+1<n&&Math.sign(sm2(e+1))===sg&&Math.abs(sm2(e+1))>.045&&!gap(e+1))e++;
-    if(e-k>=2){const pts=[];for(let q=k-1;q<=e+1;q++)pts.push(pt(q,sg*(hw-.95)));line(pts,'#e5484d',1.5,[2.6,2.6],'ground',0);line(pts,'#ffffff',1.5,[2.6,2.6],'ground',2.6)}k=e+1}
+  const sm2=k=>{let t=0;for(let q=-3;q<=3;q++)t+=tn[((k+q)%n+n)%n];return t/7};
+  {const runs=[];for(let k=0;k<n;){const d=sm2(k);if(Math.abs(d)<.05||gap(k)){k++;continue}const sg=Math.sign(d);let e=k;while(e+1<n&&Math.sign(sm2(e+1))===sg&&Math.abs(sm2(e+1))>.03&&!gap(e+1))e++;runs.push([k,e,sg]);k=e+1}
+   const mer=[];for(const r of runs){const l=mer[mer.length-1];if(l&&l[2]===r[2]&&r[0]-l[1]<=4)l[1]=r[1];else mer.push([...r])}
+   for(const[k0,e,sg]of mer){if(e-k0<3)continue;const pts=[];for(let q=k0-1;q<=e+1;q++)pts.push(pt(q,sg*(hw-1.05)));
+     line(pts,'#e5484d',1.7,[2.8,2.8],'ground',0);line(pts,'#ffffff',1.7,[2.8,2.8],'ground',2.8)}}
   // fans (fixed positions, they only bounce)
   for(let k=0;k<n;k+=3){if(gap(k)||rg()<.45)continue;const sd=rg()<.5?-1:1;for(let q=0;q<3;q++){const o=hw+4+rg()*3,al=(rg()-.5)*10,c=pt(k+Math.round(al/14),sd*o);D.crowd.push({x:c[0],y:c[1],c:CROWD[Math.floor(rg()*CROWD.length)],ph:rg()*6.28})}}
   // ---- drivable pit lane (80 km/h)

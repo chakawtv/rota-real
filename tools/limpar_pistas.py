@@ -72,6 +72,32 @@ def limpar(d):
     pts = best[1][:-1]
     return pts, True
 
+def despike(pts):
+    """tira pontas de agulha (idas e voltas coladas) do contorno"""
+    P = list(pts); mudou = True
+    while mudou and len(P) > 8:
+        mudou = False
+        for i in range(len(P)):
+            a, b, c = P[i - 1], P[i], P[(i + 1) % len(P)]
+            t1 = math.atan2(b[1]-a[1], b[0]-a[0]); t2 = math.atan2(c[1]-b[1], c[0]-b[0]); dt = abs((t2 - t1 + math.pi) % (2 * math.pi) - math.pi)
+            if dt > 2.3: P.pop(i); mudou = True; break
+    return P
+
+def abrir_curvas(pts, rmin=14, voltas=400):
+    """curvas mais fechadas que a metade da largura da pista se atravessam: afrouxa os pontos apertados"""
+    n = len(pts); P = [list(p) for p in pts]
+    for _ in range(voltas):
+        mexeu = False
+        for i in range(n):
+            a, b, c = P[i - 1], P[i], P[(i + 1) % n]
+            t1 = math.atan2(b[1]-a[1], b[0]-a[0]); t2 = math.atan2(c[1]-b[1], c[0]-b[0])
+            dt = abs((t2 - t1 + math.pi) % (2 * math.pi) - math.pi)
+            ds = (math.hypot(b[0]-a[0], b[1]-a[1]) + math.hypot(c[0]-b[0], c[1]-b[1])) / 2
+            if dt > 1e-3 and ds / dt < rmin:
+                P[i] = [b[0] * .5 + (a[0] + c[0]) * .25, b[1] * .5 + (a[1] + c[1]) * .25]; mexeu = True
+        if not mexeu: break
+    return [tuple(p) for p in P]
+
 def largada(pts):
     """gira a volta para largar no meio de uma reta comprida, longe de outros trechos da pista"""
     n = len(pts); best = None
@@ -95,7 +121,9 @@ def main():
         r = limpar(d)
         if not r: print("sem pista", f); continue
         pts, closed = r
-        pts = resample(chaikin(pts, closed, 3), 14, closed)
+        if closed: pts = despike(pts)
+        pts = resample(chaikin(pts, closed, 2), 10, closed)
+        if closed: pts = abrir_curvas(pts, 14, 1500)
         if closed: pts = largada(pts); pts = pts + [pts[0]]
         flat = [int(round(v * 10)) for p in pts for v in p]
         d["w"] = [["raceway", "Pista", 0, "", "", flat, 0]]

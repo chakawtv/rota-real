@@ -77,7 +77,8 @@ body.playing #srchB{display:block}
 .pistaBtn{margin-top:12px;background:linear-gradient(160deg,#4a4d55,#1f2128)}
 body.pista #lapHud{top:12px}
 body.pista #gps,body.pista #srchB{display:none!important}
-#lapHud{position:fixed;right:10px;top:84px;z-index:3;background:rgba(13,28,36,.78);color:#fff;border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;line-height:1.3;text-align:right;pointer-events:none}#lapHud small{font-weight:600;opacity:.75;font-size:11px}
+#lapHud{position:fixed;right:10px;top:84px;z-index:3;background:rgba(13,28,36,.78);color:#fff;border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;line-height:1.3;text-align:right;pointer-events:none}#lapHud .top3{display:block;margin-top:2px;font-size:10.5px;opacity:.85;line-height:1.25}
+#lapHud small{font-weight:600;opacity:.75;font-size:11px}
 .ver{text-align:center;font-size:11px;color:rgba(13,28,36,.4);margin-top:8px;letter-spacing:.5px}
 .ovl{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,rgba(255,240,200,.35),rgba(13,28,36,.75));padding:12px;overflow:auto;backdrop-filter:blur(3px)}
 .card{background:#fffdf5;color:var(--ink);border-radius:28px;max-width:520px;width:100%;padding:18px 18px 14px;box-shadow:0 14px 50px #0008;border:4px solid #fff}
@@ -203,6 +204,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <section id="vPistas" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Pistas de corrida</h2></div>
       <p class="hint">Circuitos de verdade, já prontos. Sem trânsito, sem multa e sem limite de velocidade.</p>
+      <h3>Quantas voltas?</h3><div class="row" id="lapOpts"></div>
       <div id="pistaList"></div>
     </section>
     <!-- SAVED -->
@@ -573,7 +575,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'kart',L:2.3,W:1.5,max:13.9,acc:3.4,turn:3.4,grip:12,mini:'#2dbb4e',nm:'Kart'},{id:'palio',L:3.8,W:1.66,max:27.8,acc:3.0,turn:2.8,grip:10,mini:'#e9b81f',nm:'Popular 1.0'},{id:'hatch',L:4.26,W:1.8,max:36,acc:4.2,turn:2.7,grip:10.5,mini:'#c8ced8',nm:'Hatch esportivo'},{id:'gt',L:4.55,W:1.76,max:52,acc:7.5,turn:2.6,grip:11,mini:'#4a5563',nm:'GT clássico'},{id:'ita',L:4.43,W:1.98,max:55,acc:9.5,turn:2.6,grip:9.5,mini:'#d01818',nm:'Esportivo cunha'},{id:'hyper',L:4.46,W:2.0,max:55.5,acc:11,turn:2.4,grip:9,mini:'#1d3f8f',nm:'Hiper esportivo'},{id:'muscle',L:5.28,W:1.95,max:65,acc:10,turn:2.3,grip:9.5,mini:'#15161a',nm:'Muscle V8 supercharger'},{id:'f1',L:5.3,W:2.0,max:80,acc:13,turn:2.3,grip:15,mini:'#ff8a1a',nm:'Fórmula'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'}];
-let sel={area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(CARS.length-1,store.get('car3',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),police:store.get('police','on'),ctl:store.get('ctl','arrows')};
+let sel={laps:store.get('laps',5),area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(CARS.length-1,store.get('car3',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),police:store.get('police','on'),ctl:store.get('ctl','arrows')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -1195,9 +1197,9 @@ function pistaSetup(){
      if(hit>w.pts.length*.4||w.pts.length<4)w.dup=true;else for(const p of w.pts)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)cell.add(key(p[0]+dx*9,p[1]+dy*9))}}
   const a=car.a,L={x:car.x,y:car.y,a,hw:Math.max(...race.map(w=>w.hw))};
   let fx=0,fy=0,bd=-1;for(const w of race)for(const p of w.pts){const d=Math.hypot(p[0]-L.x,p[1]-L.y);if(d>bd){bd=d;fx=p[0];fy=p[1]}}
-  MAP.pista={line:L,far:[fx,fy]};
+  MAP.pista={line:L,far:[fx,fy],km:MAP.pistaKm||0,len:(()=>{let t=0;for(const w of race)for(let i=1;i<w.pts.length;i++)t+=Math.hypot(w.pts[i][0]-w.pts[i-1][0],w.pts[i][1]-w.pts[i-1][1]);return t})()};
   try{pistaDeco(race.find(w=>!w.dup)||race[0])}catch(e){console.warn('deco',e)}
-  lapS={n:0,t:0,best:0,far:false,side:1,last:0,on:true};$('lapHud').style.display='block';lapUi()}
+  lapS={n:0,t:0,best:0,far:false,side:1,last:0,lastKmh:0,on:true,total:sel.laps||0,done:false,sum:0,id:MAP.pistaId||'x'};$('lapHud').style.display='block';lapUi()}
 
 /* decoration generated from the clean loop: pit lane + garages, grandstands, run-off sand, tyre walls, trees, tower, start lights */
 const TEAMS=['#e5484d','#3b82f6','#f59e0b','#10b981','#a855f7','#ec4899','#14b8a6','#f97316','#6366f1','#84cc16'];
@@ -1275,15 +1277,26 @@ function pistaDeco(w){
   MAP.pista.deco=D;MAP.pista.pitSd=pitSd;
 }
 const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
-function lapUi(){if(!lapS)return;$('lapHud').innerHTML='<b>Volta '+(lapS.n+1)+'</b> '+fmtT(lapS.t)+(lapS.best?'<br><small>Melhor '+fmtT(lapS.best)+(lapS.last?' · Última '+fmtT(lapS.last):'')+'</small>':'<br><small>Dê uma volta e passe pela linha</small>')}
+const bestKey=()=>'best_'+(lapS&&lapS.id);
+const bests=()=>{try{const v=store.get(bestKey(),[]);return Array.isArray(v)?v:[]}catch(e){return[]}};
+function lapUi(){if(!lapS)return;const B=bests(),med=['🥇','🥈','🥉'];
+  const head=lapS.done?'<b>🏁 Fim da corrida</b> '+fmtT(lapS.sum):'<b>Volta '+(lapS.n+1)+(lapS.total?'/'+lapS.total:'')+'</b> '+fmtT(lapS.t);
+  const last=lapS.last?'<br><small>Última '+fmtT(lapS.last)+' · '+Math.round(lapS.lastKmh)+' km/h</small>':'<br><small>Dê uma volta e passe pela linha</small>';
+  const top=B.length?'<br><small class="top3">'+B.slice(0,3).map((t,i)=>med[i]+' '+fmtT(t)).join('<br>')+'</small>':'';
+  $('lapHud').innerHTML=head+last+top}
 function lapStep(dt){
   if(!MAP||!MAP.pista||!lapS)return;const L=MAP.pista.line,dx=car.x-L.x,dy=car.y-L.y,c=Math.cos(L.a),s=Math.sin(L.a);
   const along=dx*c+dy*s,lat=-dx*s+dy*c,side=along>=0?1:-1;
-  if(lapS.on)lapS.t+=dt;
+  if(lapS.on&&!lapS.done)lapS.t+=dt;
   if(Math.hypot(car.x-MAP.pista.far[0],car.y-MAP.pista.far[1])<60)lapS.far=true;
-  if(lapS.side<0&&side>0&&Math.abs(along)<30&&Math.abs(lat)<L.hw+6){
+  if(lapS.side<0&&side>0&&Math.abs(along)<30&&Math.abs(lat)<L.hw+6&&!lapS.done){
     if(!lapS.on){lapS.on=true;lapS.t=0;lapS.far=false;flash('Valendo! Boa volta',1.6)}
-    else if(lapS.far){lapS.last=lapS.t;if(!lapS.best||lapS.t<lapS.best){lapS.best=lapS.t;flash('Melhor volta! '+fmtT(lapS.t),2.4)}else flash('Volta '+(lapS.n+1)+': '+fmtT(lapS.t),2);lapS.n++;lapS.t=0;lapS.far=false;beep(880,.12);beep(1180,.2)}}
+    else if(lapS.far){const t=lapS.t;lapS.last=t;lapS.sum+=t;const km=MAP.pista.km||(MAP.pista.len/1000);lapS.lastKmh=km*3600/t;
+      const B=bests(),pos=B.filter(x=>x<t).length;B.push(t);B.sort((p,q)=>p-q);store.set(bestKey(),B.slice(0,3));
+      const rec=pos<3;if(!lapS.best||t<lapS.best)lapS.best=t;
+      lapS.n++;lapS.t=0;lapS.far=false;beep(880,.12);beep(1180,.2);
+      if(lapS.total&&lapS.n>=lapS.total){lapS.done=true;flash('🏁 Corrida terminada! Tempo total '+fmtT(lapS.sum),4.5)}
+      else flash(pos===0?'Melhor volta de todas! '+fmtT(t):rec?'Entrou no top 3! '+fmtT(t):'Volta '+lapS.n+': '+fmtT(t),2.2)}}
   lapS.side=side;lapS._u=(lapS._u||0)+dt;if(lapS._u>.1){lapS._u=0;lapUi()}}
 let viewB=[0,0,0,0];
 function drawDeco(layer){const D=MAP.pista&&MAP.pista.deco;if(!D)return;const V=viewB;
@@ -1493,14 +1506,14 @@ async function playSaved(id){
 
 /* ================= menu ================= */
 let pistasIdx=null;
-async function drawPistas(){const el=$('pistaList');
+async function drawPistas(){const el=$('pistaList');opts($('lapOpts'),[{id:3,n:'3'},{id:5,n:'5'},{id:10,n:'10'},{id:0,n:'Livre'}],'laps');
   try{if(!pistasIdx)pistasIdx=await fetchJSON('pistas/index.json',{},'')}catch(e){pistasIdx=null}
   if(!pistasIdx||!pistasIdx.length){el.innerHTML='<p class="hint">As pistas ainda estão sendo preparadas. Volte daqui a pouco.</p>';return}
   el.innerHTML=pistasIdx.map(p=>`<div class="sv"><div><b>🏁 ${esc(p.nome)}</b><small>${esc(p.local||'')} · ${esc(p.pais)} · ${String(p.km).replace('.',',')} km</small></div><button class="play" data-p="${esc(p.id)}">Correr</button></div>`).join('');
   el.querySelectorAll('.play').forEach(b=>b.onclick=()=>playPista(b.dataset.p))}
 async function playPista(id){audioInit();const p=pistasIdx.find(q=>q.id===id);
   try{const js=await fetchJSON('pistas/'+id+'.json',{},'Carregando '+p.nome,(g,l)=>say('Carregando '+p.nome,l?g/l*100:null));
-    const raw=fromBaked(js);raw.urbano=js.urbano;raw.ways=raw.ways.filter(w=>w.kind==='raceway');raw.bld=[];raw.signs=[];say('Montando a pista…');await sleep(30);trip=null;fines=0;MAP=buildMap(raw);MAP.urbano=!!raw.urbano;
+    const raw=fromBaked(js);raw.urbano=js.urbano;raw.ways=raw.ways.filter(w=>w.kind==='raceway');raw.bld=[];raw.signs=[];say('Montando a pista…');await sleep(30);trip=null;fines=0;MAP=buildMap(raw);MAP.urbano=!!raw.urbano;MAP.pistaId=id;MAP.pistaKm=p.km;
     let st=raw.start||[0,0],bl=0;for(const w of MAP.ways)if(w.kind==='raceway'&&!/pit|box/i.test(w.name)&&w.pts.length>bl){bl=w.pts.length;st=w.pts[0]}placeNear(st[0],st[1],true);pistaSetup();showGame();flash(p.nome,2);say('')}
   catch(e){say('Não deu para abrir a pista ('+e.message+').')}}
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vPistas')drawPistas();if(id==='vHome')drawShow()}

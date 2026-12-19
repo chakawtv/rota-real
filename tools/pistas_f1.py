@@ -10,7 +10,8 @@ PAIS = {"au": "Austrália", "bh": "Bahrein", "cn": "China", "es": "Espanha", "mc
         "us": "Estados Unidos", "mx": "México", "br": "Brasil", "ae": "Emirados Árabes", "pt": "Portugal", "my": "Malásia", "tr": "Turquia",
         "nl": "Holanda", "sa": "Arábia Saudita", "qa": "Catar", "az": "Azerbaijão", "ar": "Argentina", "za": "África do Sul"}
 URBANO = {"mc-1929", "sg-2008", "az-2016", "sa-2021", "us-2023", "us-2022"}          # pistas de rua: mais estreitas, sem brita
-ANTIHORARIO = {"br-1940", "us-2012", "ae-2009", "it-1953", "tr-2005", "sa-2021", "us-2022", "az-2016", "us-2023", "sg-2008", "ru-2014"}
+# a ordem dos pontos da fonte ja segue o sentido real da corrida (conferido em 28 circuitos conhecidos); so estes dois estao invertidos na fonte
+FORCAR_ANTIHORARIO = {"sg-2008", "ru-2014"}
 
 def catmull(P, step):
     n = len(P); out = []
@@ -34,8 +35,8 @@ def main():
         lat0 = sum(c[1] for c in C) / len(C); lon0 = sum(c[0] for c in C) / len(C)
         kx, ky = math.cos(math.radians(lat0)) * 111320, 110540
         P = [((c[0] - lon0) * kx, -(c[1] - lat0) * ky) for c in C]
-        want_ccw = cid in ANTIHORARIO; a = area(P)          # y para baixo: area > 0 = sentido horario na tela
-        if (a < 0) != want_ccw: P = [P[0]] + P[:0:-1]
+        a = area(P)          # y para baixo: area > 0 = sentido horario na tela
+        if cid in FORCAR_ANTIHORARIO and a > 0: P = [P[0]] + P[:0:-1]
         pts = catmull(P, 8)
         pts = abrir_curvas(pts, 9 if cid in URBANO else 12, 800)
         pts = resample(pts, 10, True)

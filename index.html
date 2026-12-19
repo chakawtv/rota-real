@@ -740,7 +740,7 @@ function updateEngine(dt,up,vs){
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
-const KITS={kart:{f:'sons/v2/kart'},palio:{f:'sons/v2/palio'},hyper:{f:'sons/v2/hyper',turbo:1.1,bang:.5},f1:{f:'sons/v2/f1',bang:.3},muscle:{f:'sons/v2/muscle',sc:1,bang:1},gt:{f:'sons/v2/gt',turbo:1,bang:1},ita:{f:'sons/v2/ita',turbo:.9,bang:1},hatch:{f:'sons/v2/hatch',turbo:.8,bang:.5}};
+const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v3/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1,bang:.5},f1:{f:'sons/v3/f1',bang:.3},muscle:{f:'sons/v3/muscle',sc:1,bang:1},gt:{f:'sons/v3/gt',turbo:1,bang:1},ita:{f:'sons/v3/ita',turbo:.9,bang:1},hatch:{f:'sons/v3/hatch',turbo:.8,bang:.5}};
 const KIT={};let SE=null;
 function kitLoad(id){if(KIT[id]||!KITS[id]||!AC)return;KIT[id]={loading:1};
   Promise.all([fetch(KITS[id].f+'.json').then(r=>r.json()),fetch(KITS[id].f+'.wav').then(r=>r.arrayBuffer())])
@@ -755,7 +755,7 @@ function seBuild(id){seStop();const K=KIT[id],C=KITS[id],t=AC.currentTime;
   if(!seBuild.lim){const sh=AC.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=(i/1023.5-1)*1.5;cv[i]=Math.tanh(x*1.2)/Math.tanh(1.2)}sh.curve=cv;const pre=AC.createGain();pre.gain.value=1/1.5;pre.connect(sh);sh.connect(engG);seBuild.lim=pre}
   const bus=AC.createGain();bus.gain.value=0;bus.gain.setTargetAtTime(1,t,.08);bus.connect(seBuild.lim);
   const v=K.bufs.map(pr=>pr.map(b=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(bus);s.start(t,Math.random()*b.duration);return{s,g}}));
-  const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,er:K.m.pontos[0]};
+  const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,onT:0,lift:0,er:K.m.pontos[0]};
   const osc=(type,g)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=type;gg.gain.value=0;o.connect(gg);gg.connect(bus);o.start();S.src.push(o);return{o,g:gg}};
   const noise=(fc,Q)=>{const s=AC.createBufferSource();s.buffer=seNoise();s.loop=true;s.playbackRate.value=.9+Math.random()*.2;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=fc;f.Q.value=Q;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();S.src.push(s);return{g}};
   if(C.turbo){S.tw=osc('sine');S.tw2=osc('sine');S.tn=noise(5200,.8)}
@@ -765,19 +765,23 @@ function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTarget
 function seBiq(type,fc,Q){const sr=AC.sampleRate,w=2*Math.PI*fc/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
   const f=type==='lp'?{b0:(1-c)/2/a0,b1:(1-c)/a0,b2:(1-c)/2/a0}:{b0:al/a0,b1:0,b2:-al/a0};Object.assign(f,{a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0});
   return x=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}}
-function seBang(when,forte,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.09+.08*forte)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
-  const fb=55+Math.random()*40,tb=.025+.03*forte,tc=.006+Math.random()*.014,lp=seBiq('lp',1800+Math.random()*2700,.7071);
-  for(let i=0;i<n;i++){const k=i/sr;d[i]=(.9*Math.sin(2*Math.PI*fb*k)*Math.exp(-k/tb)+1.4*lp((Math.random()*2-1)*1.73)*Math.exp(-k/tc))*(.35+.65*forte)*(i<30?i/30:1)*.55*lvl}
+function seBang(when,forte,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.14+.1*forte)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
+  // a pop = deep "boom" (damped body resonances heard on phone speakers too) + a short dull crack, never a bright click
+  const f1=95+Math.random()*60,f2=f1*2.3,f3=f1*3.9,tb=.035+.04*forte,tc=.004+.005*forte,lp=seBiq('lp',1100+Math.random()*900,.8);
+  for(let i=0;i<n;i++){const k=i/sr,at=i<40?i/40:1;
+    const body=Math.sin(2*Math.PI*f1*k)*Math.exp(-k/tb)+.7*Math.sin(2*Math.PI*f2*k+.6)*Math.exp(-k/(tb*.75))+.45*Math.sin(2*Math.PI*f3*k+1.2)*Math.exp(-k/(tb*.55));
+    const crack=lp((Math.random()*2-1)*1.5)*Math.exp(-k/tc);
+    d[i]=(.8*body+.9*crack)*(.3+.7*forte)*at*.95*lvl}
   const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start(when)}
 function seBlow(p,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.25+.35*p)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0),A=seBiq('bp',2400,.45),B=seBiq('bp',6600,.95),tau=.12*(.6+p);
   for(let i=0;i<n;i++){const k=i/sr;let e=Math.exp(-k/tau);if(k<.01)e*=k/.01;d[i]=.22*p*lvl*(A((Math.random()*2-1)*1.73)+.5*B((Math.random()*2-1)*1.73))*e*(p>.7?1+.35*Math.sin(2*Math.PI*28*k):1)}
   const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start()}
 function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
   const fr=Math.max(0,Math.min(1.03,(ENG.rpm-E.idle)/(E.red-E.idle)));
-  const er=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*((m.topo||m.redline*.97)-m.idle)));S.er=er;
+  const er0=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*((m.topo||m.redline*.97)-m.idle)));S.es=S.es==null?er0:S.es+(er0-S.es)*(1-Math.exp(-dt/.05));const er=S.es;S.er=er;
   const on=up&&ENG.shiftT<=0?1:0;S.load+=(on-S.load)*Math.min(1,dt*(on?14:9));
   let i=0;while(i<P.length-2&&er>P[i+1])i++;const x=Math.max(0,Math.min(1,Math.log(er/P[i])/Math.log(P[i+1]/P[i])));
-  for(let j=0;j<P.length;j++){const w=j===i?Math.cos(x*Math.PI/2):j===i+1?Math.sin(x*Math.PI/2):0,r=er/P[j];
+  for(let j=0;j<P.length;j++){const xs=Math.max(0,Math.min(1,(x-.3)/.4)),xe=xs*xs*(3-2*xs),w=j===i?Math.cos(xe*Math.PI/2):j===i+1?Math.sin(xe*Math.PI/2):0,r=er/P[j];
     for(let k=0;k<2;k++){const V=S.v[j][k],g=w*(k?(1-S.load)*.62:S.load)*.8;V.g.gain.setTargetAtTime(g,t,.03);if(w>0||V.r==null||Math.abs(V.r-r)>.01){V.s.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,r)),t,.02);V.r=r}}}
   const g=er/m.redline;
   if(C.turbo){const carga=Math.max(0,Math.min(1,(g-.3)/.5))*on;S.boost+=(carga-S.boost)*(1-Math.exp(-dt/(carga>S.boost?.7:.12)));
@@ -787,10 +791,16 @@ function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
     S.sw.o.frequency.setTargetAtTime(f,t,.02);S.sw2.o.frequency.setTargetAtTime(f/2,t,.02);S.sw.g.gain.setTargetAtTime(a,t,.03);S.sw2.g.gain.setTargetAtTime(a*.2,t,.03);S.sn.g.gain.setTargetAtTime(a*.3,t,.03)}
   if(S.prevOn&&!on){ // lifting off or shifting
     if(C.turbo&&S.boost>.35)seBlow(S.boost,C.turbo);
-    if(C.bang&&g>=.45){const shift=ENG.shiftT>0,q=shift?2+(Math.random()*2|0):4+(Math.random()*5|0);let w=t+.02+Math.random()*.04;
-      for(let k=0;k<q;k++){seBang(w,k<2?.5+Math.random()*.5:.2+Math.random()*.5,C.bang);w+=.04+Math.random()*.12}}}
-  if(C.bang&&!on&&g>.4){S.popT-=dt;if(S.popT<=0){S.popT=.06+Math.random()*.14;if(Math.random()<.55)seBang(t,(.1+Math.random()*.35)*g,C.bang)}}
+    const shift=ENG.shiftT>0;
+    if(C.bang&&!shift&&g>=.5&&S.onT>.5){ // lifting off at high revs: a burst of deep pops that thins out
+      const q=3+(Math.random()*3|0);let w=t+.03+Math.random()*.04,f=.9;
+      for(let k=0;k<q;k++){seBang(w,Math.min(1,f*(.7+Math.random()*.4)*(.5+g*.6)),C.bang);f*=.8;w+=.07+k*.04+Math.random()*.1}S.lift=1.6}
+    else if(C.bang>=1&&shift&&g>=.7&&Math.random()<.7)seBang(t+.03,.45+Math.random()*.3,C.bang*.8)} // one crisp pop on a hard upshift
+  if(on)S.onT+=dt;else if(!ENG.shiftT)S.onT=0;
+  if(S.lift>0)S.lift-=dt;
+  if(C.bang&&!on&&!shift0(S)&&S.lift>0&&g>.4){S.popT-=dt;if(S.popT<=0){S.popT=.12+Math.random()*.22;if(Math.random()<.4)seBang(t,(.15+Math.random()*.3)*g,C.bang)}}
   S.prevOn=on}
+function shift0(S){return ENG.shiftT>0}
 function beep(f,d,v=.15){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function crash(v){crashes++;if(!AC)return;try{const n=AC.sampleRate*.25,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=900;g.gain.value=Math.min(.25,.05+v*.015);s.buffer=b;s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}catch(e){}}
 let msgT=0;function flash(t,s=2){const m=$('msg');m.textContent=t;m.style.opacity=1;msgT=s}
@@ -1406,7 +1416,7 @@ $('resume').onclick=()=>{audioInit();applyCtl();showGame()};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 view('vHome');drawMenu();applyCtl();
 MAP=buildMap(demoCity());placeCenter();
-window.__game={get eng(){return ENG},get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
+window.__game={get eng(){return ENG},get AC(){return AC},get engG(){return engG},bang:(f,l)=>seBang(AC.currentTime+.05,f,l),get SE(){return SE},get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
 }
 </script>
 </body>

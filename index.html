@@ -436,15 +436,15 @@ function overpassQ(line,R,RB){
   return `[out:json][timeout:90][maxsize:200000000];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"](around:${R},${ll});way["building"](around:${RB},${ll});way["leisure"~"park|garden|pitch"](around:${RB},${ll});way["natural"~"water|wood"](around:${RB},${ll});node["highway"~"traffic_signals|stop|give_way|crossing"](around:${R},${ll}););out geom;`;
 }
 let progMap=null;
-async function overpass(q,label,kind){
+async function overpass(q,label,kind,pmap,u0){
   // progress: the server first thinks (no bytes yet), then streams; we know roughly how big each kind of map was last time
   // never goes backwards; content-length is the zipped size, so only trust it when the bytes fit inside it
   const exp=store.get('mb_'+kind,kind.startsWith('stage')?4e6*(+kind.slice(5)||40)/300:14e6*(+kind.slice(4)||10)/10);let p=2,got0=false,t,tries=0;
-  const show=()=>label&&say(label+(tries>1?' (outro servidor)':''),progMap?progMap(p):p);
+  const pm=pmap||progMap,show=()=>label&&say(label+(tries>1?' (outro servidor)':''),pm?pm(p):p);
   const up=v=>{if(v>p){p=v;show()}};
   if(label){show();t=setInterval(()=>{if(!got0)up(Math.min(95,p+(Math.max(40,p+2)-p)*0.04))},400)}
   const onBytes=(got,len)=>{got0=true;const tot=len&&got<=len?len:Math.max(exp,got*1.1);up(40+58*Math.min(1,got/tot))};
-  try{let err;for(const u of[...OVERPASS,...OVERPASS]){if(err){await sleep(3000)}tries++;show();try{const js=await fetchJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},label,(g,l)=>{onBytes(g,l);lastGot=g});store.set('mb_'+kind,lastGot);up(100);return js}catch(e){err=e;got0=false}}
+  try{let err;const mir=[...OVERPASS,...OVERPASS],r0=(u0||0)%OVERPASS.length;for(const u of[...mir.slice(r0),...mir.slice(0,r0)]){if(err){await sleep(3000)}tries++;show();try{const js=await fetchJSON(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},label,(g,l)=>{onBytes(g,l);lastGot=g});store.set('mb_'+kind,lastGot);up(100);return js}catch(e){err=e;got0=false}}
   throw err}finally{clearInterval(t)}
 }
 let lastGot=0;
@@ -483,11 +483,12 @@ function onlyRoute(raw,D=10){
 /* whole route in one go: download in ~10 km pieces, join them, keep only the route */
 async function loadRoute(coords,label){
   const parts=splitStages(coords,10000),lat0=coords[0][0],lon0=coords[0][1],seen=new Set(),els=[];
-  try{for(let i=0;i<parts.length;i++){
-    progMap=p=>(i*100+p)/parts.length;
-    const js=await overpass(overpassQ(thin(parts[i],150),30,50),label+(parts.length>1?' (parte '+(i+1)+' de '+parts.length+')':''),'stage0');
-    for(const e of js.elements||[]){const k=e.type+e.id;if(!seen.has(k)){seen.add(k);els.push(e)}}}}
-  finally{progMap=null}
+  // pieces download 3 at a time, each starting on a different server (was one after the other)
+  const res=new Array(parts.length),prog=parts.map(()=>0);let next=0;
+  const worker=async()=>{while(next<parts.length){const i=next++;
+    res[i]=await overpass(overpassQ(thin(parts[i],150),30,50),label+(parts.length>1?' ('+parts.length+' partes ao mesmo tempo)':''),'stage0',p=>{prog[i]=p;return prog.reduce((a,b)=>a+b,0)/parts.length},i)}};
+  await Promise.all(Array.from({length:Math.min(3,parts.length)},worker));
+  for(const js of res)for(const e of js.elements||[]){const k=e.type+e.id;if(!seen.has(k)){seen.add(k);els.push(e)}}
   const raw=fromOverpass({elements:els},lat0,lon0,'');
   const kx=Math.cos(lat0*Math.PI/180)*111320,ky=110540;
   raw.line=coords.map(c=>[(c[1]-lon0)*kx,-(c[0]-lat0)*ky]);
@@ -1422,7 +1423,7 @@ $('resume').onclick=()=>{audioInit();applyCtl();showGame()};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 view('vHome');drawMenu();applyCtl();
 MAP=buildMap(demoCity());placeCenter();
-window.__game={get eng(){return ENG},get AC(){return AC},get engG(){return engG},bang:(f,l)=>seBang(AC.currentTime+.05,f,l),get SE(){return SE},get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
+window.__game={get eng(){return ENG},get AC(){return AC},get engG(){return engG},bang:(f,l)=>seBang(AC.currentTime+.05,f,l),get SE(){return SE},loadRoute:(c,l)=>loadRoute(c,l),get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
 }
 </script>
 </body>

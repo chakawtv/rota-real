@@ -73,6 +73,7 @@ body.playing #srchB{display:block}
 #tiltI{display:none;width:120px;height:58px;font-size:13px;font-weight:800;border-radius:30px}
 #pad.wheel .arr{display:none}#pad.wheel #wheel{display:grid}
 #pad.tilt .arr{display:none}#pad.tilt #tiltI{display:grid}
+.ver{text-align:center;font-size:11px;color:rgba(13,28,36,.4);margin-top:8px;letter-spacing:.5px}
 .ovl{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,rgba(255,240,200,.35),rgba(13,28,36,.75));padding:12px;overflow:auto;backdrop-filter:blur(3px)}
 .card{background:#fffdf5;color:var(--ink);border-radius:28px;max-width:520px;width:100%;padding:18px 18px 14px;box-shadow:0 14px 50px #0008;border:4px solid #fff}
 .view{display:none}.view.on{display:block;animation:pop .25s ease-out}
@@ -167,6 +168,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
         <button class="tile t4" id="bh"><b>🏙️</b><span>Teste em BH</span></button>
       </div>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
+      <div class="ver" id="ver">v0.0.9 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -579,12 +581,10 @@ function carSources(){
   const L=MAP.rgrid.get(Math.floor(car.x/MAP.G)+','+Math.floor(car.y/MAP.G))||[];let seg=null,bd=1e9;
   for(const[a,b,wi]of L){if(wi!==r.w)continue;const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((car.x-a[0])*dx+(car.y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));const d=Math.hypot(a[0]+dx*t-car.x,a[1]+dy*t-car.y);if(d<bd){bd=d;seg=[a,b]}}
   if(!seg)return[[nearestNodeFast(car.x,car.y),0]];
-  // walk along the way to the nearest graph nodes in each direction
-  const w=MAP.ways[r.w],idx=w.pts.indexOf(seg[0]),out=[],fx=Math.cos(car.a),fy=Math.sin(car.a);
-  for(const dir of[1,-1]){let i=dir>0?idx+1:idx,d=Math.hypot(w.pts[i][0]-car.x,w.pts[i][1]-car.y);
-    while(i>0&&i<w.pts.length-1){const k=MAP.key.get(Math.round(w.pts[i][0]*2)+'_'+Math.round(w.pts[i][1]*2));if(k!=null&&MAP.adj[k].length>2)break;const ni=i+dir;d+=Math.hypot(w.pts[ni][0]-w.pts[i][0],w.pts[ni][1]-w.pts[i][1]);i=ni}
-    const k=MAP.key.get(Math.round(w.pts[i][0]*2)+'_'+Math.round(w.pts[i][1]*2));if(k==null||!MAP.inMain(k))continue;
-    const behind=(w.pts[i][0]-car.x)*fx+(w.pts[i][1]-car.y)*fy<0;out.push([k,d+(behind?40:0)])}
+  // sources = the two ends of the short segment under the car (ways are densified, so the first leg is always on the road)
+  const out=[],fx=Math.cos(car.a),fy=Math.sin(car.a);
+  for(const p of seg){const k=MAP.key.get(Math.round(p[0]*2)+'_'+Math.round(p[1]*2));if(k==null||!MAP.inMain(k))continue;
+    const behind=(p[0]-car.x)*fx+(p[1]-car.y)*fy<0;out.push([k,Math.hypot(p[0]-car.x,p[1]-car.y)+(behind?40:0)])}
   return out.length?out:[[nearestNodeFast(car.x,car.y),0]];
 }
 function astar(s,t){

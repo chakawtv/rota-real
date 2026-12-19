@@ -741,7 +741,7 @@ function updateEngine(dt,up,vs){
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
-const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v4/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1},f1:{f:'sons/v4/f1'},muscle:{f:'sons/v3/muscle',sc:1},gt:{f:'sons/v3/gt',turbo:1},ita:{f:'sons/v3/ita',turbo:.9},hatch:{f:'sons/v5/hatch',turbo:.8}};
+const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v4/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1},f1:{f:'sons/v4/f1'},muscle:{f:'sons/v3/muscle',sc:1,bang:.9},gt:{f:'sons/v3/gt',turbo:1,bang:.7},ita:{f:'sons/v3/ita',turbo:.9},hatch:{f:'sons/v5/hatch',turbo:.8,bang:.45}};
 const KIT={};let SE=null;
 // reads the 16-bit PCM samples of a WAV ourselves: decodeAudioData would resample to the device rate (44.1/48 kHz) and every sample position in the json would be wrong
 function wavPCM(ab){const dv=new DataView(ab);let p=12;while(p+8<=ab.byteLength){const id=String.fromCharCode(dv.getUint8(p),dv.getUint8(p+1),dv.getUint8(p+2),dv.getUint8(p+3)),sz=dv.getUint32(p+4,true);
@@ -769,13 +769,12 @@ function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTarget
 function seBiq(type,fc,Q){const sr=AC.sampleRate,w=2*Math.PI*fc/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
   const f=type==='lp'?{b0:(1-c)/2/a0,b1:(1-c)/a0,b2:(1-c)/2/a0}:{b0:al/a0,b1:0,b2:-al/a0};Object.assign(f,{a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0});
   return x=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}}
-function seBang(when,forte,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.14+.1*forte)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
-  // a pop = deep "boom" (damped body resonances heard on phone speakers too) + a short dull crack, never a bright click
-  const f1=95+Math.random()*60,f2=f1*2.3,f3=f1*3.9,tb=.035+.04*forte,tc=.004+.005*forte,lp=seBiq('lp',1100+Math.random()*900,.8);
-  for(let i=0;i<n;i++){const k=i/sr,at=i<40?i/40:1;
-    const body=Math.sin(2*Math.PI*f1*k)*Math.exp(-k/tb)+.7*Math.sin(2*Math.PI*f2*k+.6)*Math.exp(-k/(tb*.75))+.45*Math.sin(2*Math.PI*f3*k+1.2)*Math.exp(-k/(tb*.55));
-    const crack=lp((Math.random()*2-1)*1.5)*Math.exp(-k/tc);
-    d[i]=(.8*body+.9*crack)*(.3+.7*forte)*at*.95*lvl}
+function seBang(when,forte,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.16+.1*forte)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
+  // exhaust pop = noise burst (no pure tones, they sounded like a pipe): low-passed noise thud + 2-3 tiny crackles
+  const lp1=seBiq('lp',500+Math.random()*350,.7),lp2=seBiq('lp',1800+Math.random()*1200,.7),tb=.03+.035*forte,cr=[0,.018+Math.random()*.02,.04+Math.random()*.03];
+  for(let i=0;i<n;i++){const k=i/sr,at=i<30?i/30:1,w=Math.random()*2-1;
+    let c=0;for(let q=0;q<3;q++){const kk=k-cr[q];if(kk>=0)c+=Math.exp(-kk/.004)*(q?.5:1)}
+    d[i]=(1.6*lp1(w)*Math.exp(-k/tb)+.55*lp2(w)*c)*(.3+.7*forte)*at*lvl}
   const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start(when)}
 function seBlow(p,lvl,soft){if(soft){p=Math.min(p,.7);lvl*=.45}const sr=AC.sampleRate,n=Math.floor(sr*(.25+(soft?.1:.35)*p)),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0),A=seBiq('bp',2400,.45),B=seBiq('bp',6600,.95),tau=.12*(.6+p);
   for(let i=0;i<n;i++){const k=i/sr;let e=Math.exp(-k/tau);if(k<.01)e*=k/.01;d[i]=.22*p*lvl*(A((Math.random()*2-1)*1.73)+.5*B((Math.random()*2-1)*1.73))*e*(p>.7&&!soft?1+.35*Math.sin(2*Math.PI*28*k):1)}
@@ -805,7 +804,7 @@ function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
     else if(C.bang>=1&&shift&&g>=.7&&Math.random()<.7)seBang(t+.03,.45+Math.random()*.3,C.bang*.8)} // one crisp pop on a hard upshift
   if(on)S.onT+=dt;else if(!ENG.shiftT)S.onT=0;
   if(S.lift>0)S.lift-=dt;
-  if(C.bang&&!on&&!shift0(S)&&S.lift>0&&g>.4){S.popT-=dt;if(S.popT<=0){S.popT=.12+Math.random()*.22;if(Math.random()<.4)seBang(t,(.15+Math.random()*.3)*g,C.bang)}}
+  if(C.pops&&C.bang&&!on&&!shift0(S)&&S.lift>0&&g>.4){S.popT-=dt;if(S.popT<=0){S.popT=.12+Math.random()*.22;if(Math.random()<.4)seBang(t,(.15+Math.random()*.3)*g,C.bang)}}
   S.prevOn=on}
 function shift0(S){return ENG.shiftT>0}
 function beep(f,d,v=.15){if(!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}

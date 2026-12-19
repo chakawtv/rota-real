@@ -127,7 +127,7 @@ input[type=text],input[type=password]{font:inherit;font-size:17px;padding:12px 1
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 #fade{position:fixed;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s;display:grid;place-items:center;font-weight:800;font-size:24px;color:var(--ink);text-align:center;padding:20px}
 @media(hover:hover) and (pointer:fine){#pad{display:none}#spd{bottom:24px}}
-@media(max-height:500px){#spd{bottom:auto;left:auto;right:10px;top:118px}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:112px;width:62px;height:62px}#wheel{width:120px;height:120px}#spd{bottom:100px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
+@media(max-height:500px){#spd{left:50%;right:auto;top:auto;bottom:8px;transform:translateX(-50%)}#mini{width:86px;height:86px}.arr{width:70px;height:70px}.ped.gas{height:104px}.ped.brk{height:74px}.hb{bottom:112px;width:62px;height:62px}#wheel{width:120px;height:120px}#speed{width:66px;height:66px}#speed b{font-size:24px}#gps{padding:4px 10px}#arrow{width:40px;height:40px}#info{top:62px}}
 </style>
 </head>
 <body>
@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.16 alfa</div>
+      <div class="ver" id="ver">v0.1.17 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -590,7 +590,7 @@ $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
 const car={x:0,y:0,a:0,vx:0,vy:0,steer:0};
 const keys={};
 let slope=0,slopeS=0,crashes=0,sparks=[],tn=0;
-let trip=null,route=[],routeEdges=[],routeT=0,running=false,paused=true,camA=0,zoom=6,skid=[],shake=0,bumpT=0,origin=null,lookNow='map';
+let trip=null,route=[],routeEdges=[],routeT=0,running=false,paused=true,camA=0,zoom=6,skid=[],skidPrev=false,shake=0,bumpT=0,origin=null,lookNow='map';
 
 /* ================= routing (A*) ================= */
 function nearestNode(x,y){let best=-1,bd=1e18;for(const i of MAP.main){const p=MAP.nodes[i],d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;best=i}}return best}
@@ -725,7 +725,7 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
   const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);engG=master;
   if(AC.audioWorklet&&window.AudioWorkletNode){
     const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();
+    const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();window.__sbp=sbp;
     ENG={sg,gear:1,rpm:900,shiftT:0,node:null};
     AC.audioWorklet.addModule(URL.createObjectURL(new Blob([ENGINE_WORKLET],{type:'application/javascript'}))).then(()=>{const n=new AudioWorkletNode(AC,'rr-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});const wg=AC.createGain();n.connect(wg);wg.connect(master);ENG.node=n;ENG.wg=wg}).catch(()=>{});
   }else{
@@ -742,7 +742,7 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
   const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=9;lg.gain.value=2.2;lfo.connect(lg);lg.connect(o1.o.frequency);lg.connect(o3.o.frequency);lfo.start();
   pre.connect(shaper);shaper.connect(body);body.connect(lp);lp.connect(master);
   // tyre squeal
-  const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();
+  const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();window.__sbp=sbp;
   ENG={o1,o2,o3,o4,lp,ng,nbp,lfo,sg,gear:1,rpm:900,shiftT:0}}}
   AC.resume()}catch(e){}}
 function updateEngine(dt,up,vs){
@@ -766,14 +766,14 @@ function updateEngine(dt,up,vs){
     if(ENG.node&&useK&&!ENG.nd){try{ENG.node.disconnect()}catch(e){}ENG.nd=1} // the old synth is not needed while a kit plays
     if(ENG.node&&!useK){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
     engG.gain.setTargetAtTime((on&&(ENG.node||useK))?.34:0,t,.05);
-    ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
+    ENG.sg.gain.setTargetAtTime(slipGain(on,vs,sp),t,.04);
     return}
   ENG.o1.o.frequency.setTargetAtTime(f,t,.03);ENG.o2.o.frequency.setTargetAtTime(f/2,t,.03);ENG.o3.o.frequency.setTargetAtTime(f*2,t,.03);ENG.o4.o.frequency.setTargetAtTime(f*1.007,t,.03);
   ENG.lp.frequency.setTargetAtTime(Math.min(3200,280+f*(up?2.3:1.3)),t,.05);
   ENG.nbp.frequency.setTargetAtTime(f*3,t,.05);ENG.ng.gain.setTargetAtTime(up?.25:.05,t,.05);
   ENG.lfo.frequency.setTargetAtTime(Math.max(4,f/6),t,.1);
   engG.gain.setTargetAtTime(on?(.045+(up?.035:0)+frac*.02)*(E.fire===1?.7:1):0,t,.05);
-  ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
+  ENG.sg.gain.setTargetAtTime(slipGain(on,vs,sp),t,.04);
 }
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
@@ -866,6 +866,7 @@ function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((car.x-a[0])*dx+(car.y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));d=Math.min(d,Math.hypot(a[0]+dx*t-car.x,a[1]+dy*t-car.y))}
   const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
   return Pz.inPit}
+function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5;if(window.__sbp)window.__sbp.frequency.setTargetAtTime(hb?1500+Math.min(sp,40)*40+Math.random()*250:1300,AC.currentTime,.04);return hb?Math.min(.13,.04+sp*.0035):(Math.abs(vs)>3.5?Math.min(.06,(Math.abs(vs)-3.5)*.02):0)}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;
@@ -876,7 +877,7 @@ function stepCar(dt){
   if(up)vf+=(vf<0?14:(vf<maxF?CC.acc*(1-vf/(maxF*1.05))*gs.pull:0))*dt;
   if(down)vf-=(vf>0.5?(CC.brk||20):6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
-  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
+  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),(Math.abs(vf)>6?9:15)*dt);
   autoB=false;
   if(easy&&vf>6){const vt=curveSpeed(fx,fy,vf);if(vf>vt){vf=Math.max(vt,vf-9*dt);autoB=true}}
   if(easy&&vf>6){ // automatic brake: look ahead along the nose; if the road ends inside the stopping distance, slow down (never below 6 m/s)
@@ -886,15 +887,15 @@ function stepCar(dt){
   {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
-  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?1.35:1);
-  vs*=Math.exp(-(hand?1.2:CC.grip)*dt);
-  if(Math.abs(vs)>3)skid.push([car.x,car.y,car.a]);
+  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?(Math.abs(vf)>5?2.4:1.35):1);
+  vs*=Math.exp(-(hand?(Math.abs(vf)>5?.5:1.2):CC.grip)*dt);
+  {const sl=Math.abs(vs)>2.5||(hand&&Math.hypot(car.vx,car.vy)>4);if(sl){skid.push([car.x,car.y,car.a,Math.min(1,.35+Math.abs(vs)/8+(hand?.3:0)),skidPrev?0:1]);}skidPrev=sl}
   const nfx=Math.cos(car.a),nfy=Math.sin(car.a);
   car.vx=nfx*vf-nfy*vs;car.vy=nfy*vf+nfx*vs;
   // sub-steps so fast cars never tunnel through a road edge
   const n=Math.ceil(Math.hypot(car.vx,car.vy)*dt/1.5)||1;
   for(let i=0;i<n;i++){car.x+=car.vx*dt/n;car.y+=car.vy*dt/n;keepOnRoad()}
-  if(skid.length>300)skid.splice(0,skid.length-300);
+  if(skid.length>1500)skid.splice(0,skid.length-1500);
   logStep(dt,up,down,vf);updateEngine(dt,up,vs);
 }
 let autoB=false,contact=false;
@@ -1171,7 +1172,11 @@ function render(){
   for(const w of vw){if(!w.oneway)continue;let acc=10;for(let i=1;i<w.pts.length;i++){const a=w.pts[i-1],b=w.pts[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]),ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
       for(let t=acc;t<L;t+=30){const x=a[0]+(b[0]-a[0])*t/L,y=a[1]+(b[1]-a[1])*t/L;if(x<vx0||x>vx1||y<vy0||y>vy1)continue;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(2.2,0);ctx.lineTo(.6,-1.3);ctx.lineTo(.6,-.45);ctx.lineTo(-2,-.45);ctx.lineTo(-2,.45);ctx.lineTo(.6,.45);ctx.lineTo(.6,1.3);ctx.closePath();ctx.fill();ctx.restore()}
       acc=((acc-L)%30+30)%30}}
-  ctx.fillStyle='rgba(20,20,20,.25)';for(const k of skid){ctx.save();ctx.translate(k[0],k[1]);ctx.rotate(k[2]);ctx.fillRect(-2,-1,.5,.35);ctx.fillRect(-2,.65,.5,.35);ctx.restore()}
+  if(skid.length>1){const CCs=CARS[sel.car],wl=CCs.L*.3,ww=CCs.W*.42;ctx.lineCap='round';ctx.lineWidth=Math.max(.28,CCs.W*.17);
+    for(const front of [0,1]){for(const sd of [-1,1]){ctx.beginPath();let pen=null;
+      for(let i=0;i<skid.length;i++){const k=skid[i];if(front&&k[3]<.7)continue;const c=Math.cos(k[2]),sn=Math.sin(k[2]),ox=front?wl:-wl,oy=sd*ww,x=k[0]+c*ox-sn*oy,y=k[1]+sn*ox+c*oy;
+        if(k[4]||!pen)ctx.moveTo(x,y);else ctx.lineTo(x,y);pen=k}
+      ctx.strokeStyle=front?'rgba(12,12,12,.22)':'rgba(12,12,12,.4)';ctx.stroke()}}}
   drawRouteLine(vx0,vy0,vx1,vy1);
   // buildings only on the drawn map (the photo already shows them)
   if(!sat)drawCity(vx0,vy0,vx1,vy1,cxw,cyw);

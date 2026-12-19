@@ -75,6 +75,8 @@ body.playing #srchB{display:block}
 #pad.tilt .arr{display:none}#pad.tilt #tiltI{display:grid}
 .sv.dl .bar{height:8px;border-radius:5px;background:rgba(13,28,36,.12);margin-top:6px;overflow:hidden}.sv.dl .bar i{display:block;height:100%;background:#3ac36b;transition:width .4s}.sv.dl .pc{font-weight:800}
 .pistaBtn{margin-top:12px;background:linear-gradient(160deg,#4a4d55,#1f2128)}
+body.pista #lapHud{top:12px}
+body.pista #gps,body.pista #srchB{display:none!important}
 #lapHud{position:fixed;right:10px;top:84px;z-index:3;background:rgba(13,28,36,.78);color:#fff;border-radius:14px;padding:8px 12px;font-size:15px;font-weight:700;line-height:1.3;text-align:right;pointer-events:none}#lapHud small{font-weight:600;opacity:.75;font-size:11px}
 .ver{text-align:center;font-size:11px;color:rgba(13,28,36,.4);margin-top:8px;letter-spacing:.5px}
 .ovl{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,rgba(255,240,200,.35),rgba(13,28,36,.75));padding:12px;overflow:auto;backdrop-filter:blur(3px)}
@@ -957,7 +959,7 @@ function arrive(){
   const f=$('fade');f.innerHTML=`Você chegou! 🏁<br><span style="font-size:17px;font-weight:600">${esc(trip.dest)}<br>${fmtD(trip.dist)} em ${Math.floor(t/60)} min ${Math.round(t%60)} s · ${fines} ${fines===1?'infração':'infrações'}</span><br><span style="font-size:15px">Toque para voltar ao menu</span>`;
   f.style.opacity=1;f.style.pointerEvents='auto';f.onclick=()=>{f.onclick=null;f.style.opacity=0;f.style.pointerEvents='none';trip=null;openMenu()};
 }
-function showGame(){$('lapHud').style.display=MAP&&MAP.pista?'block':'none';cop=null;caughtT=0;$('menu').style.display='none';document.body.classList.add('playing');running=true;paused=false;if(trip&&!trip.start)trip.start=performance.now();lookNow=MAP.lat0==null?'map':sel.look;$('attr').textContent=lookNow==='map'?'© OpenStreetMap':lookNow==='satgoogle'?'Imagens © Google · © OpenStreetMap':'Imagens © Esri, Maxar, Earthstar · © OpenStreetMap'}
+function showGame(){document.body.classList.toggle('pista',!!(MAP&&MAP.pista));$('lapHud').style.display=MAP&&MAP.pista?'block':'none';cop=null;caughtT=0;$('menu').style.display='none';document.body.classList.add('playing');running=true;paused=false;if(trip&&!trip.start)trip.start=performance.now();lookNow=MAP.lat0==null?'map':sel.look;$('attr').textContent=lookNow==='map'?'© OpenStreetMap':lookNow==='satgoogle'?'Imagens © Google · © OpenStreetMap':'Imagens © Esri, Maxar, Earthstar · © OpenStreetMap'}
 
 /* ================= render ================= */
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -1078,8 +1080,8 @@ function render(){
   ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle=lookNow==='map'?'#eef3e2':'#3a4a3a';ctx.fillRect(0,0,cv.width,cv.height);
   const sx=(Math.random()-.5)*shake*8*DPR,sy=(Math.random()-.5)*shake*8*DPR;
-  const look=Math.min(12,s*0.45),cxw=car.x+Math.cos(car.a)*look,cyw=car.y+Math.sin(car.a)*look;
-  const oy=sel.cam==='heading'?0.57:0.5;
+  const look=MAP.pista?0:Math.min(12,s*0.45),cxw=car.x+Math.cos(car.a)*look,cyw=car.y+Math.sin(car.a)*look;
+  const oy=MAP.pista?0.5:sel.cam==='heading'?0.57:0.5;
   ctx.setTransform(1,0,0,1,cv.width/2+sx,cv.height*oy+sy);ctx.rotate(camA);ctx.scale(sc,sc);ctx.translate(-cxw,-cyw);
   const vr=Math.hypot(W,H)/zoom*0.75;
   const vx0=cxw-vr,vx1=cxw+vr,vy0=cyw-vr,vy1=cyw+vr,vis=bb=>bb[2]>vx0&&bb[0]<vx1&&bb[3]>vy0&&bb[1]<vy1;

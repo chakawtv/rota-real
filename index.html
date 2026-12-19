@@ -849,17 +849,20 @@ function gearStep(sp,dt){const E=ENGINES[CARS[sel.car].id],tops=gearTops();
   G.shiftT=Math.max(0,G.shiftT-dt);
   const lo=G.gear>1?tops[G.gear-2]*.7:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
   return{tops,frac,pull:G.shiftT>0?0:(.55+.45*(1-Math.pow(frac,3)))}}
+function pitZone(){const P=MAP&&MAP.pista&&MAP.pista.pitPts;if(!P)return false;let on=false;for(const p of P)if((p[0]-car.x)**2+(p[1]-car.y)**2<42){on=true;break}
+  if(on!==MAP.pista.inPit){MAP.pista.inPit=on;flash(on?'Pit lane: limite de 80 km/h':'Saindo do pit lane',1.6)}return on}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;
   const fx=Math.cos(car.a),fy=Math.sin(car.a);
   let vf=car.vx*fx+car.vy*fy,vs=-car.vx*fy+car.vy*fx;
-  const CC=CARS[sel.car],maxF=CC.max;
+  const CC=CARS[sel.car],inPit=pitZone(),maxF=inPit?Math.min(CC.max,22.2):CC.max;
   const gs=gearStep(Math.abs(vf),dt);
   if(up)vf+=(vf<0?14:(vf<maxF?CC.acc*(1-vf/(maxF*1.05))*gs.pull:0))*dt;
   if(down)vf-=(vf>0.5?20:6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
+  if(inPit&&vf>maxF)vf-=(vf-maxF)*Math.min(1,6*dt);
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
   {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
@@ -903,8 +906,8 @@ function checkRules(dt){
     if(s.type==='signal'&&d<5&&sp>3&&now-s.last>8){const st=sigState(s);if(st==='r'){s.last=now;fine('Passou no sinal vermelho!')}}
   }
   const r=nearestRoad(car.x,car.y);
-  if(r.w>=0){const lim=MAP.ways[r.w].lim;$('limit').textContent=MAP.ways[r.w].kind==='raceway'?'🏁':lim;const kmh=sp*3.6,fast=kmh>lim+7;$('speed').classList.toggle('fast',fast);
-    if(fast&&now-lastFineT>12&&kmh>lim+15){lastFineT=now;fine('Acima do limite de '+lim+' km/h!')}}
+  if(r.w>=0){const lim=MAP.ways[r.w].lim;const pitL=MAP.pista&&MAP.pista.inPit;$('limit').textContent=pitL?80:MAP.ways[r.w].kind==='raceway'?'🏁':lim;const kmh=sp*3.6,fast=kmh>lim+7;$('speed').classList.toggle('fast',fast);
+    if(!MAP.pista&&fast&&now-lastFineT>12&&kmh>lim+15){lastFineT=now;fine('Acima do limite de '+lim+' km/h!')}}
 }
 function fine(t){fines++;flash(t,2.2);beep(300,.25);beep(240,.35)}
 
@@ -1199,9 +1202,9 @@ function pistaDeco(w){
   const at=i=>P[((i%n)+n)%n],tan=i=>{const a=at(i-1),b=at(i+1),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[dx/l,dy/l]};
   const pt=(i,off)=>{const p=at(i),t=tan(i);return[p[0]-t[1]*off,p[1]+t[0]*off]};   // +off = right-hand side
   const bbOf=a=>{let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of a){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}return[x0-4,y0-4,x1+4,y1+4]};
-  const D={ground:[],top:[],trees:[]};
+  const D={ground:[],top:[],trees:[],crowd:[]};
   const poly=(pts,fill,ln,lw,layer)=>{const path=new Path2D();pts.forEach((p,i)=>i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]));path.closePath();D[layer||'top'].push({path,fill,ln,lw,bb:bbOf(pts)})};
-  const line=(pts,col,lw,dash,layer)=>{const path=new Path2D();pts.forEach((p,i)=>i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]));D[layer||'ground'].push({path,line:col,lw,dash,bb:bbOf(pts)})};
+  const line=(pts,col,lw,dash,layer,doff)=>{const path=new Path2D();pts.forEach((p,i)=>i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]));D[layer||'ground'].push({path,line:col,lw,dash,doff,bb:bbOf(pts)})};
   const rect=(i,off,along,deep,fill,ln,lw,layer)=>{const c=pt(i,off),t=tan(i),nx=-t[1],ny=t[0],a=along/2,d=deep/2;
     poly([[c[0]-t[0]*a-nx*d,c[1]-t[1]*a-ny*d],[c[0]+t[0]*a-nx*d,c[1]+t[1]*a-ny*d],[c[0]+t[0]*a+nx*d,c[1]+t[1]*a+ny*d],[c[0]-t[0]*a+nx*d,c[1]-t[1]*a+ny*d]],fill,ln,lw,layer)};
   // which side is the open (outer) side at the start/finish straight
@@ -1233,7 +1236,25 @@ function pistaDeco(w){
     rect(i,out*(hw+8.2),16,9.5,'#e9dcae','rgba(160,130,60,.35)',.3,'ground');
     if(i%2===0){const c=pt(i,out*(hw+3.9));poly([[c[0]-1.1,c[1]-1.1],[c[0]+1.1,c[1]-1.1],[c[0]+1.1,c[1]+1.1],[c[0]-1.1,c[1]+1.1]],['#e5484d','#fff','#3b82f6'][(i/2)%3|0],'rgba(0,0,0,.35)',.2)}}
   // ---- trees scattered outside
-  for(let j=0;j<n;j+=2)for(let k=0;k<2;k++){const sd=rg()<.5?-1:1;if(j>-20&&j<20&&sd===stSd)continue;const o=hw+22+rg()*35,c=pt(j,sd*o);let ok=true;for(let q=0;q<n;q++){const p2=at(q);if(Math.hypot(p2[0]-c[0],p2[1]-c[1])<hw+14){ok=false;break}}if(!ok)continue;D.trees.push({x:c[0],y:c[1],r:2.5+rg()*2.5,g:rg()<.5?'#6bbf59':'#4fa34a'})}
+  for(let j=0;j<n;j+=2)for(let k=0;k<2;k++){const sd=rg()<.5?-1:1;if(j<30||j>n-30)continue;const o=hw+22+rg()*35,c=pt(j,sd*o);let ok=true;for(let q=0;q<n;q++){const p2=at(q);if(Math.hypot(p2[0]-c[0],p2[1]-c[1])<hw+14){ok=false;break}}if(!ok)continue;D.trees.push({x:c[0],y:c[1],r:2.5+rg()*2.5,g:rg()<.5?'#6bbf59':'#4fa34a'})}
+  // ---- edge lines + barriers (open at the pit entry/exit), kerbs on the inside of bends
+  const gap=k=>{const m=((k%n)+n)%n,kk=m>n/2?m-n:m;return kk>=ENT-1&&kk<=EXT+1};
+  for(const sd of[-1,1]){let run=[],runs=[];for(let k=0;k<=n;k++){if(sd===pitSd&&gap(k)){if(run.length)runs.push(run);run=[]}else run.push(k)}if(run.length)runs.push(run);
+    for(const r of runs){if(r.length<2)continue;line(r.map(k=>pt(k,sd*(hw-.35))),'#fff',.45,null,'ground');line(r.map(k=>pt(k,sd*(hw+1.6))),'#aab0b8',1.1,null,'ground')}}
+  const tn=new Array(n).fill(0);for(let k=0;k<n;k++)tn[k]=turn(k);
+  const sm2=k=>{let t=0;for(let q=-2;q<=2;q++)t+=tn[((k+q)%n+n)%n];return t/5};
+  for(let k=0;k<n;){const d=sm2(k);if(Math.abs(d)<.06||gap(k)){k++;continue}const sg=Math.sign(d);let e=k;while(e+1<n&&Math.sign(sm2(e+1))===sg&&Math.abs(sm2(e+1))>.045&&!gap(e+1))e++;
+    if(e-k>=2){const pts=[];for(let q=k-1;q<=e+1;q++)pts.push(pt(q,sg*(hw-.95)));line(pts,'#e5484d',1.5,[2.6,2.6],'ground',0);line(pts,'#ffffff',1.5,[2.6,2.6],'ground',2.6)}k=e+1}
+  // fans (fixed positions, they only bounce)
+  for(let k=0;k<n;k+=3){if(gap(k)||rg()<.45)continue;const sd=rg()<.5?-1:1;for(let q=0;q<3;q++){const o=hw+4+rg()*3,al=(rg()-.5)*10,c=pt(k+Math.round(al/14),sd*o);D.crowd.push({x:c[0],y:c[1],c:CROWD[Math.floor(rg()*CROWD.length)],ph:rg()*6.28})}}
+  // ---- drivable pit lane (80 km/h)
+  {const pp=[];for(let k=ENT;k<=EXT;k++){if(prof(k)>.12)pp.push(pt(k,pitSd*(hw-1+(off0-hw+1)*prof(k))))}
+   const wi=MAP.ways.length,width=9,K=KINDS.raceway,path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
+   cen.forEach((p,i)=>{i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]);bx0=Math.min(bx0,p[0]);by0=Math.min(by0,p[1]);bx1=Math.max(bx1,p[0]);by1=Math.max(by1,p[1])});
+   MAP.ways.push({pts:cen,kind:'raceway',K,width,hw:width/2,name:'Pit lane',path,bb:[bx0,by0,bx1,by1],oneway:false,tun:false,lim:80,limTagged:true,lanes:0,pitlane:true});
+   for(let q=1;q<cen.length;q++){const a=cen[q-1],b=cen[q],r=width/2+1,x0=Math.floor((Math.min(a[0],b[0])-r)/MAP.G),x1=Math.floor((Math.max(a[0],b[0])+r)/MAP.G),y0=Math.floor((Math.min(a[1],b[1])-r)/MAP.G),y1=Math.floor((Math.max(a[1],b[1])+r)/MAP.G);
+     for(let gx=x0;gx<=x1;gx++)for(let gy=y0;gy<=y1;gy++){if(segRectDist(a,b,gx*MAP.G,gy*MAP.G,MAP.G)>r)continue;const c=gx+','+gy;let Lc=MAP.rgrid.get(c);if(!Lc)MAP.rgrid.set(c,Lc=[]);Lc.push([a,b,wi])}}
+   MAP.pista.pitPts=pp}
   MAP.pista.deco=D;MAP.pista.pitSd=pitSd;
 }
 const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
@@ -1250,30 +1271,11 @@ function lapStep(dt){
 let viewB=[0,0,0,0];
 function drawDeco(layer){const D=MAP.pista&&MAP.pista.deco;if(!D)return;const V=viewB;
   for(const it of D[layer]){const b=it.bb;if(b[2]<V[0]||b[0]>V[2]||b[3]<V[1]||b[1]>V[3])continue;
-    if(it.line){ctx.setLineDash(it.dash||[]);ctx.strokeStyle=it.line;ctx.lineWidth=it.lw;ctx.stroke(it.path);ctx.setLineDash([])}
+    if(it.line){ctx.setLineDash(it.dash||[]);ctx.lineDashOffset=it.doff||0;ctx.strokeStyle=it.line;ctx.lineWidth=it.lw;ctx.stroke(it.path);ctx.setLineDash([]);ctx.lineDashOffset=0}
     else{ctx.fillStyle=it.fill;ctx.fill(it.path);if(it.ln){ctx.strokeStyle=it.ln;ctx.lineWidth=it.lw;ctx.stroke(it.path)}}}}
 function drawPista(vw,t){
-  const race=vw.filter(w=>w.kind==='raceway'&&!w.dup),lw=ctx.lineWidth;
-  ctx.lineCap='butt';ctx.setLineDash([]);drawDeco('ground');
-  // solid edge lines + one thin barrier per side
-  for(const w of race){if(isPit(w)){for(const sd of[-1,1]){strokeOffset(w,sd*(w.hw-.3));ctx.strokeStyle='#fff';ctx.lineWidth=.35;ctx.stroke()}continue}
-    for(const sd of[-1,1]){strokeOffset(w,sd*(w.hw-.35));ctx.strokeStyle='#fff';ctx.lineWidth=.45;ctx.stroke();
-      strokeOffset(w,sd*(w.hw+1.6));ctx.strokeStyle='#aab0b8';ctx.lineWidth=1.1;ctx.stroke()}}
-  // kerbs only on the inside of the bends
-  const kp=[new Path2D(),new Path2D()];let any=false;
-  for(const w of race){if(isPit(w))continue;const P=w.pts;
-    for(let i=1;i<P.length-1;i++){const a=P[i-1],b=P[i],c=P[i+1];if(b[0]<viewB[0]||b[0]>viewB[2]||b[1]<viewB[1]||b[1]>viewB[3])continue;
-      const a1=Math.atan2(b[1]-a[1],b[0]-a[0]),a2=Math.atan2(c[1]-b[1],c[0]-b[0]);let da=a2-a1;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;
-      if(Math.abs(da)<.1)continue;const sd=da>0?1:-1,off=sd*(w.hw-.9);
-      const pt=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1;return[p[0]-dy/l*off,p[1]+dx/l*off]};
-      const p1=pt(a,b),p2=pt(b,c);kp[0].moveTo((p1[0]+b[0]-(b[1]-a[1])/Math.hypot(b[0]-a[0],b[1]-a[1])*off)/2,(p1[1]+b[1]+(b[0]-a[0])/Math.hypot(b[0]-a[0],b[1]-a[1])*off)/2);kp[0].lineTo(p2[0],p2[1]);any=true}}
-  if(any){ctx.setLineDash([2.4,2.4]);ctx.lineWidth=1.3;ctx.strokeStyle='#e5484d';ctx.stroke(kp[0]);ctx.lineDashOffset=2.4;ctx.strokeStyle='#fff';ctx.stroke(kp[0]);ctx.lineDashOffset=0;ctx.setLineDash([])}
-  // a few fans behind the barrier on straights of the longest ways
-  for(const w of race){if(isPit(w)||w.pts.length<20)continue;const R=rng(w.pts.length*977+7);
-    for(let i=0;i<w.pts.length-1;i+=3){const p=w.pts[i];if(p[0]<viewB[0]||p[0]>viewB[2]||p[1]<viewB[1]||p[1]>viewB[3])continue;
-      const q=w.pts[i+1],dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,sd=R()<.5?-1:1;if(R()<.5)continue;
-      for(let k=0;k<3;k++){const o=w.hw+4+R()*3,al=(R()-.5)*14,bob=Math.sin(t*5+R()*6.28)*.2;
-        ctx.fillStyle=CROWD[Math.floor(R()*CROWD.length)];ctx.beginPath();ctx.arc(p[0]-dy/l*sd*o+dx/l*al,p[1]+dx/l*sd*o+bob,.45,0,7);ctx.fill()}}}
+  const lw=ctx.lineWidth;ctx.lineCap='butt';ctx.setLineDash([]);drawDeco('ground');
+  {const D=MAP.pista.deco;if(D){ctx.globalAlpha=1;for(const c of D.crowd){if(c.x<viewB[0]||c.x>viewB[2]||c.y<viewB[1]||c.y>viewB[3])continue;ctx.fillStyle=c.c;ctx.beginPath();ctx.arc(c.x,c.y+Math.sin(t*5+c.ph)*.22,.5,0,7);ctx.fill()}}}
   drawDeco('top');
   { const D=MAP.pista.deco;if(D)for(const tr of D.trees){if(tr.x<viewB[0]||tr.x>viewB[2]||tr.y<viewB[1]||tr.y>viewB[3])continue;
       ctx.fillStyle='rgba(0,0,0,.14)';ctx.beginPath();ctx.arc(tr.x+1,tr.y+1.2,tr.r,0,7);ctx.fill();ctx.fillStyle=tr.g;ctx.beginPath();ctx.arc(tr.x,tr.y,tr.r,0,7);ctx.fill()}}

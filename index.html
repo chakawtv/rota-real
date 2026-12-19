@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.17 alfa</div>
+      <div class="ver" id="ver">v0.1.18 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -725,7 +725,7 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
   const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);engG=master;
   if(AC.audioWorklet&&window.AudioWorkletNode){
     const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();window.__sbp=sbp;
+    const sg=makeTire(AC,nb);
     ENG={sg,gear:1,rpm:900,shiftT:0,node:null};
     AC.audioWorklet.addModule(URL.createObjectURL(new Blob([ENGINE_WORKLET],{type:'application/javascript'}))).then(()=>{const n=new AudioWorkletNode(AC,'rr-engine',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[1]});const wg=AC.createGain();n.connect(wg);wg.connect(master);ENG.node=n;ENG.wg=wg}).catch(()=>{});
   }else{
@@ -742,7 +742,7 @@ function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;
   const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=9;lg.gain.value=2.2;lfo.connect(lg);lg.connect(o1.o.frequency);lg.connect(o3.o.frequency);lfo.start();
   pre.connect(shaper);shaper.connect(body);body.connect(lp);lp.connect(master);
   // tyre squeal
-  const sq=AC.createBufferSource();sq.buffer=nb;sq.loop=true;const sbp=AC.createBiquadFilter();sbp.type='bandpass';sbp.frequency.value=1300;sbp.Q.value=6;const sg=AC.createGain();sg.gain.value=0;sq.connect(sbp);sbp.connect(sg);sg.connect(AC.destination);sq.start();window.__sbp=sbp;
+  const sg=makeTire(AC,nb);
   ENG={o1,o2,o3,o4,lp,ng,nbp,lfo,sg,gear:1,rpm:900,shiftT:0}}}
   AC.resume()}catch(e){}}
 function updateEngine(dt,up,vs){
@@ -866,7 +866,15 @@ function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz
   for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((car.x-a[0])*dx+(car.y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));d=Math.min(d,Math.hypot(a[0]+dx*t-car.x,a[1]+dy*t-car.y))}
   const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
   return Pz.inPit}
-function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5;if(window.__sbp)window.__sbp.frequency.setTargetAtTime(hb?1500+Math.min(sp,40)*40+Math.random()*250:1300,AC.currentTime,.04);return hb?Math.min(.13,.04+sp*.0035):(Math.abs(vs)>3.5?Math.min(.06,(Math.abs(vs)-3.5)*.02):0)}
+const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20}};
+function tireP(){let k='A';try{k=localStorage.getItem('pneuPreset')||'A'}catch(e){}return TIRE[k]||TIRE.A}
+function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
+ const a=AC.createBufferSource();a.buffer=nb;a.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=P.f;bp.Q.value=P.q;const am=AC.createGain();am.gain.value=1-P.dp/2;
+ const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
+ a.connect(bp);bp.connect(am);am.connect(sg);a.start();
+ const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
+ sg.connect(AC.destination);window.__sbp=bp;window.__tp=P;return sg}
+function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5,P=window.__tp||TIRE.A;if(window.__sbp)window.__sbp.frequency.setTargetAtTime(P.f*(1+Math.min(sp,40)/P.sp*.35),AC.currentTime,.08);return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;
@@ -877,7 +885,7 @@ function stepCar(dt){
   if(up)vf+=(vf<0?14:(vf<maxF?CC.acc*(1-vf/(maxF*1.05))*gs.pull:0))*dt;
   if(down)vf-=(vf>0.5?(CC.brk||20):6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
-  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),(Math.abs(vf)>6?9:15)*dt);
+  if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),(Math.abs(vf)>6?5:15)*dt);
   autoB=false;
   if(easy&&vf>6){const vt=curveSpeed(fx,fy,vf);if(vf>vt){vf=Math.max(vt,vf-9*dt);autoB=true}}
   if(easy&&vf>6){ // automatic brake: look ahead along the nose; if the road ends inside the stopping distance, slow down (never below 6 m/s)
@@ -887,8 +895,8 @@ function stepCar(dt){
   {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
-  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?(Math.abs(vf)>5?2.4:1.35):1);
-  vs*=Math.exp(-(hand?(Math.abs(vf)>5?.5:1.2):CC.grip)*dt);
+  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?(Math.abs(vf)>5?3.2:1.35):1);
+  vs*=Math.exp(-(hand?(Math.abs(vf)>5?.12:1.2):CC.grip)*dt);
   {const sl=Math.abs(vs)>2.5||(hand&&Math.hypot(car.vx,car.vy)>4);if(sl){skid.push([car.x,car.y,car.a,Math.min(1,.35+Math.abs(vs)/8+(hand?.3:0)),skidPrev?0:1]);}skidPrev=sl}
   const nfx=Math.cos(car.a),nfy=Math.sin(car.a);
   car.vx=nfx*vf-nfy*vs;car.vy=nfy*vf+nfx*vs;

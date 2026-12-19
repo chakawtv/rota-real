@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Teste de sons</title>
+<style>body{font:16px system-ui;background:#10161c;color:#eee;margin:0;padding:16px;max-width:520px}button{font:inherit;padding:14px;margin:6px 0;width:100%;border-radius:12px;border:0;background:#2a7;color:#fff}button.s{background:#357}h2{margin:18px 0 4px}small{color:#9ab}</style>
+<h1>Teste de sons</h1><small>Toque para ouvir. "Usar no jogo" salva a escolha neste aparelho.</small>
+<h2>Pneu arranhando (freio de mão)</h2><div id=l></div><p id=m></p>
+<script>
+const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20}};
+function tireP(){let k='A';try{k=localStorage.getItem('pneuPreset')||'A'}catch(e){}return TIRE[k]||TIRE.A}
+function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
+ const a=AC.createBufferSource();a.buffer=nb;a.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=P.f;bp.Q.value=P.q;const am=AC.createGain();am.gain.value=1-P.dp/2;
+ const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
+ a.connect(bp);bp.connect(am);am.connect(sg);a.start();
+ const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
+ sg.connect(AC.destination);window.__sbp=bp;window.__tp=P;return sg}
+
+let AC,cur=null;
+function play(k){try{localStorage.setItem('pneuPreset',k)}catch(e){}
+ if(cur){cur.stop()}AC=AC||new (window.AudioContext||webkitAudioContext)();AC.resume();
+ const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const sg=makeTire(AC,nb),P=TIRE[k],t=AC.currentTime;
+ sg.gain.setValueAtTime(0,t);sg.gain.linearRampToValueAtTime(.18,t+.15);
+ window.__sbp.frequency.setValueAtTime(P.f*1.1,t);window.__sbp.frequency.linearRampToValueAtTime(P.f*1.4,t+2);window.__sbp.frequency.linearRampToValueAtTime(P.f*.9,t+4);
+ sg.gain.setValueAtTime(.18,t+3.2);sg.gain.linearRampToValueAtTime(0,t+4);
+ cur={stop(){try{sg.disconnect()}catch(e){}}};setTimeout(()=>{if(cur)cur.stop()},4200);
+ document.getElementById('m').textContent='Tocando '+P.n+' (escolhida para o jogo)'}
+for(const k in TIRE){const b=document.createElement('button');b.textContent='▶ '+TIRE[k].n;b.onclick=()=>play(k);document.getElementById('l').appendChild(b)}
+</script>

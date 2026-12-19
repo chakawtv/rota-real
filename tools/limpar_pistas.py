@@ -2,7 +2,7 @@
 """Transforma o rascunho do OpenStreetMap (muitos trechos, pit lane, atalhos) em UMA pista limpa:
 o contorno externo do circuito, suavizado. Roda depois do bake_pistas.py (ou sozinho nos arquivos de pistas/)."""
 import json, math, glob, os
-import networkx as nx
+
 
 def key(x, y): return (round(x / 6), round(y / 6))   # une pontos a menos de ~6 m (cruzamentos de trechos)
 
@@ -32,6 +32,7 @@ def resample(pts, step, closed):
     return out
 
 def limpar(d):
+    import networkx as nx
     G = nx.Graph(); pos = {}
     for w in d["w"]:
         if w[0] != "raceway" or "pit" in (w[1] or "").lower(): continue

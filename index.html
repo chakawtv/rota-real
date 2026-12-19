@@ -1235,12 +1235,12 @@ function pistaDeco(w){
   rect(-12,pitSd*(off0+34),16,12,'#e5e7eb','rgba(0,0,0,.3)',.3);rect(-12,pitSd*(off0+29.4),14,2.6,'#38bdf8',null,0);
   // ---- bends: run-off sand + tyre walls on the outside, kerb colour blocks
   let i=0;const turn=j=>{const a=tan(j-1),b=tan(j+1);let d=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1]);return d};
-  for(i=0;i<n;i++){const d=turn(i);if(Math.abs(d)<.16)continue;const out=d>0?-1:1;   // outside of the bend
+  for(i=0;i<n;i++){const d=turn(i);if(Math.abs(d)<.16||MAP.urbano)continue;const out=d>0?-1:1;   // outside of the bend
     if(Math.abs(i-0)<14||Math.abs(i-n)<14)continue;
     rect(i,out*(hw+8.2),16,9.5,'#e9dcae','rgba(160,130,60,.35)',.3,'ground');
     if(i%2===0){const c=pt(i,out*(hw+3.9));poly([[c[0]-1.1,c[1]-1.1],[c[0]+1.1,c[1]-1.1],[c[0]+1.1,c[1]+1.1],[c[0]-1.1,c[1]+1.1]],['#e5484d','#fff','#3b82f6'][(i/2)%3|0],'rgba(0,0,0,.35)',.2)}}
   // ---- trees scattered outside
-  for(let j=0;j<n;j+=2)for(let k=0;k<2;k++){const sd=rg()<.5?-1:1;if(j<30||j>n-30)continue;const o=hw+22+rg()*35,c=pt(j,sd*o);let ok=true;for(let q=0;q<n;q++){const p2=at(q);if(Math.hypot(p2[0]-c[0],p2[1]-c[1])<hw+14){ok=false;break}}if(!ok)continue;D.trees.push({x:c[0],y:c[1],r:2.5+rg()*2.5,g:rg()<.5?'#6bbf59':'#4fa34a'})}
+  for(let j=0;j<n&&!MAP.urbano;j+=2)for(let k=0;k<2;k++){const sd=rg()<.5?-1:1;if(j<30||j>n-30)continue;const o=hw+22+rg()*35,c=pt(j,sd*o);let ok=true;for(let q=0;q<n;q++){const p2=at(q);if(Math.hypot(p2[0]-c[0],p2[1]-c[1])<hw+14){ok=false;break}}if(!ok)continue;D.trees.push({x:c[0],y:c[1],r:2.5+rg()*2.5,g:rg()<.5?'#6bbf59':'#4fa34a'})}
   // ---- edge lines + barriers (open at the pit entry/exit), kerbs on the inside of bends
   const gap=k=>{const m=((k%n)+n)%n,kk=m>n/2?m-n:m;return kk>=ENT-1&&kk<=EXT+1};
   for(const sd of[-1,1]){let run=[],runs=[];for(let k=0;k<=n;k++){if(sd===pitSd&&gap(k)){if(run.length)runs.push(run);run=[]}else run.push(k)}if(run.length)runs.push(run);
@@ -1485,11 +1485,11 @@ let pistasIdx=null;
 async function drawPistas(){const el=$('pistaList');
   try{if(!pistasIdx)pistasIdx=await fetchJSON('pistas/index.json',{},'')}catch(e){pistasIdx=null}
   if(!pistasIdx||!pistasIdx.length){el.innerHTML='<p class="hint">As pistas ainda estão sendo preparadas. Volte daqui a pouco.</p>';return}
-  el.innerHTML=pistasIdx.map(p=>`<div class="sv"><div><b>🏁 ${esc(p.nome)}</b><small>${esc(p.pais)} · ${p.kb} KB</small></div><button class="play" data-p="${esc(p.id)}">Correr</button></div>`).join('');
+  el.innerHTML=pistasIdx.map(p=>`<div class="sv"><div><b>🏁 ${esc(p.nome)}</b><small>${esc(p.local||'')} · ${esc(p.pais)} · ${String(p.km).replace('.',',')} km</small></div><button class="play" data-p="${esc(p.id)}">Correr</button></div>`).join('');
   el.querySelectorAll('.play').forEach(b=>b.onclick=()=>playPista(b.dataset.p))}
 async function playPista(id){audioInit();const p=pistasIdx.find(q=>q.id===id);
   try{const js=await fetchJSON('pistas/'+id+'.json',{},'Carregando '+p.nome,(g,l)=>say('Carregando '+p.nome,l?g/l*100:null));
-    const raw=fromBaked(js);raw.ways=raw.ways.filter(w=>w.kind==='raceway');raw.bld=[];raw.signs=[];say('Montando a pista…');await sleep(30);trip=null;fines=0;MAP=buildMap(raw);
+    const raw=fromBaked(js);raw.urbano=js.urbano;raw.ways=raw.ways.filter(w=>w.kind==='raceway');raw.bld=[];raw.signs=[];say('Montando a pista…');await sleep(30);trip=null;fines=0;MAP=buildMap(raw);MAP.urbano=!!raw.urbano;
     let st=raw.start||[0,0],bl=0;for(const w of MAP.ways)if(w.kind==='raceway'&&!/pit|box/i.test(w.name)&&w.pts.length>bl){bl=w.pts.length;st=w.pts[0]}placeNear(st[0],st[1],true);pistaSetup();showGame();flash(p.nome,2);say('')}
   catch(e){say('Não deu para abrir a pista ('+e.message+').')}}
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vPistas')drawPistas();if(id==='vHome')drawShow()}

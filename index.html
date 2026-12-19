@@ -44,6 +44,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #fsB.x{background:#d11;color:#fff}
 body.canfs.playing #fsB{display:block}
 #fsM{display:none}body.canfs #fsM{display:grid}
+#carInfo .unl{display:inline-block;margin-left:6px;padding:2px 9px;border-radius:12px;font-size:12px;background:#e4efd7;color:#35571f}#carInfo .u-video{background:#dbe9ff;color:#1f4a99}#carInfo .u-compra{background:#fff0b8;color:#8a5a00}
 #carInfo{text-align:center;font-weight:800;font-size:15px;color:var(--ink);margin:4px 0 8px}
 #srchB{position:fixed;z-index:3;left:10px;top:calc(max(8px,env(safe-area-inset-top)) + 250px);width:48px;height:48px;border-radius:50%;background:#3d8bff;color:#fff;font-size:22px;box-shadow:0 3px 10px #0005;border:2px solid #fff;display:none}
 body.playing #srchB{display:block}
@@ -178,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.7 alfa</div>
+      <div class="ver" id="ver">v0.1.8 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -1574,7 +1575,10 @@ function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
   const id=CARS[sel.car].id,k=Math.min(150,430/(CAR_VB[id]?CAR_VB[id][2]:4.6));g.translate(280,130);g.scale(k,k);drawCarBody(g,id);
-  $('carInfo').textContent=CARS[sel.car].nm+' · até '+Math.round(CARS[sel.car].max*3.6/10)*10+' km/h';$('carDots').innerHTML=CARS.map((_,i)=>`<i class="${i===sel.car?'on':''}"></i>`).join('')}
+  const C0=CARS[sel.car],T=carTier(C0);document.querySelector('.show').style.background='linear-gradient(180deg,'+T.a+','+T.b+')';
+  $('carInfo').innerHTML=C0.nm+' · até '+Math.round(C0.max*3.6/10)*10+' km/h <span class="unl u-'+C0.u+'">'+({livre:'grátis',video:'🎬 vídeo',compra:'💰 compra'})[C0.u]+'</span>';$('carDots').innerHTML=CARS.map((c,i)=>`<i class="${i===sel.car?'on':''}" style="${i===sel.car?'':'background:'+carTier(c).d}"></i>`).join('')}
+/* cor de fundo = nível do veículo: verde simples, azul, roxo, laranja, dourado top */
+function carTier(c){const k=c.max*3.6;return k<=150?{a:'#bfe3a0',b:'#e9f4d8',d:'#a9d58a'}:k<=250?{a:'#a9d4f5',b:'#e3f1fc',d:'#8cc3ee'}:k<=324?{a:'#d2b8f2',b:'#f1e8fb',d:'#c0a0ea'}:k<=355?{a:'#ffc58a',b:'#ffeedb',d:'#ffb066'}:{a:'#ffd95e',b:'#fff4c9',d:'#ffd040'}}
 $('carPrev').onclick=()=>{sel.car=(sel.car+CARS.length-1)%CARS.length;store.set('carid',CARS[sel.car].id);drawShow()};
 $('carNext').onclick=()=>{sel.car=(sel.car+1)%CARS.length;store.set('carid',CARS[sel.car].id);drawShow()};
 function drawMenu(){

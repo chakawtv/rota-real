@@ -1,0 +1,26 @@
+name: Baixar pistas de corrida
+on:
+  push:
+    branches: [main]
+    paths: [tools/bake_pistas.py, .github/workflows/pistas.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install pillow
+      - run: python tools/bake_pistas.py
+      - run: |
+          ls -la pistas
+          git config user.name "rota-real-bot"
+          git config user.email "rota-real-bot@users.noreply.github.com"
+          git add pistas
+          git commit -m "Pistas de corrida (OpenStreetMap + relevo)"
+          git pull --rebase
+          git push

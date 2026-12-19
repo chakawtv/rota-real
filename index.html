@@ -108,6 +108,8 @@ body.pista #gps,body.pista #srchB{display:none!important}
 .big.sel{outline:4px solid #9be3b5}
 .opt{background:#efeadb;color:var(--ink);padding:8px 14px;font-weight:600}
 .opt.sel{background:var(--ink);color:#fff}
+.opt .ic{display:block;margin:0 auto 4px}
+#ctls .opt{flex:1;min-width:92px;font-size:13px;padding:10px 6px;text-align:center}
 .go{background:linear-gradient(160deg,#ff4d9a,#d6127e);color:#fff;font-weight:800;font-size:22px;width:100%;margin-top:18px;min-height:60px;border-radius:18px;box-shadow:0 5px 0 #8a0a50}
 .go:active{transform:translateY(3px);box-shadow:0 2px 0 #8a0a50}
 #resume{margin:12px 0 2px;background:linear-gradient(160deg,#3ccf6e,#1f8a4a);box-shadow:0 5px 0 #145c31}
@@ -218,6 +220,9 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     <section id="vSet" class="view">
       <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Ajustes</h2></div>
       <h3>🎮 Como dirigir</h3><div class="row" id="ctls"></div>
+      <h3>🧒 Modo fácil (para crianças)</h3><div class="row" id="facils"></div>
+      <p class="note">Freia sozinho antes de bater, limita a velocidade e deixa a pista mais larga.</p>
+      <h3>📋 Registro de jogo</h3><div class="row"><button class="opt" id="logView">Ver</button><button class="opt" id="logCopy">Copiar</button><button class="opt" id="logClear">Apagar</button></div><pre id="logOut" style="display:none;white-space:pre-wrap;font-size:11.5px;background:#efeadb;border-radius:12px;padding:10px;max-height:260px;overflow:auto"></pre>
       <h3>🎨 Visual das cidades de verdade</h3><div class="row" id="looks"></div>
       <h3>📷 Câmera</h3><div class="row" id="cams"></div>
       <h3>🗣️ Voz do GPS</h3><div class="row" id="voices"></div>
@@ -274,6 +279,7 @@ function buildMap(raw){
       w.pts=d}
     const kind=kindOf(w.kind),K=KINDS[kind];
     let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(30,(ln*3.3+1.5)*WS));
+    if(kind==='raceway')width=sel.facil==='on'?36:28; // wide enough for kids to steer
     if(w.oneway&&!ln)width=Math.max(7,width*0.85);
     const path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
     w.pts.forEach((p,i)=>{i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]);bx0=Math.min(bx0,p[0]);by0=Math.min(by0,p[1]);bx1=Math.max(bx1,p[0]);by1=Math.max(by1,p[1])});
@@ -575,7 +581,7 @@ function drawTiles(c,cx,cy,vr){
 // four cars, shown only as pictures: hypercar, Italian sports car, Japanese GT, kart
 const CARS=[{id:'kart',L:2.3,W:1.5,max:13.9,acc:3.4,turn:3.4,grip:12,mini:'#2dbb4e',nm:'Kart'},{id:'palio',L:3.8,W:1.66,max:27.8,acc:3.0,turn:2.8,grip:10,mini:'#e9b81f',nm:'Popular 1.0'},{id:'hatch',L:4.26,W:1.8,max:36,acc:4.2,turn:2.7,grip:10.5,mini:'#c8ced8',nm:'Hatch esportivo'},{id:'gt',L:4.55,W:1.76,max:52,acc:7.5,turn:2.6,grip:11,mini:'#4a5563',nm:'GT clássico'},{id:'ita',L:4.43,W:1.98,max:55,acc:9.5,turn:2.6,grip:9.5,mini:'#d01818',nm:'Esportivo cunha'},{id:'hyper',L:4.46,W:2.0,max:55.5,acc:11,turn:2.4,grip:9,mini:'#1d3f8f',nm:'Hiper esportivo'},{id:'muscle',L:5.28,W:1.95,max:65,acc:10,turn:2.3,grip:9.5,mini:'#15161a',nm:'Muscle V8 supercharger'},{id:'f1',L:5.3,W:2.0,max:80,acc:13,turn:2.3,grip:15,mini:'#ff8a1a',nm:'Fórmula'}];
 const LOOKS=[{id:'map',n:'Desenho (estilo brinquedo)'},{id:'sat',n:'Satélite'}];
-let sel={laps:store.get('laps',5),area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(CARS.length-1,store.get('car3',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),police:store.get('police','on'),ctl:store.get('ctl','arrows')};
+let sel={laps:store.get('laps',5),area:store.get('area',10),wid:store.get('wid',0),look:(v=>v==='sat'?'sat':'map')(store.get('look3','map')),car:Math.min(CARS.length-1,store.get('car3',0)),cam:store.get('cam','heading'),voice:store.get('voice','on'),sound:store.get('sound','on'),police:store.get('police','on'),ctl:store.get('ctl','arrows'),facil:store.get('facil','off')};
 if(sel.look==='satgoogle'&&!store.get('gk',''))sel.look='sat';
 $('gkey').value=store.get('gk','');
 $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
@@ -862,18 +868,21 @@ function stepCar(dt){
   const{up,down,left,right,hand}=keys;
   const fx=Math.cos(car.a),fy=Math.sin(car.a);
   let vf=car.vx*fx+car.vy*fy,vs=-car.vx*fy+car.vy*fx;
-  const CC=CARS[sel.car],inPit=pitZone(),maxF=inPit?Math.min(CC.max,22.2):CC.max;
+  const CC=CARS[sel.car],inPit=pitZone(),easy=sel.facil==='on',maxF0=easy?CC.max*.62:CC.max,maxF=inPit?Math.min(maxF0,22.2):maxF0;
   const gs=gearStep(Math.abs(vf),dt);
   if(up)vf+=(vf<0?14:(vf<maxF?CC.acc*(1-vf/(maxF*1.05))*gs.pull:0))*dt;
   if(down)vf-=(vf>0.5?20:6)*dt;if(vf<-8)vf=-8;
   if(!up&&!down)vf-=Math.sign(vf)*Math.min(Math.abs(vf),1.6*dt);
   if(hand)vf-=Math.sign(vf)*Math.min(Math.abs(vf),15*dt);
+  autoB=false;
+  if(easy&&vf>6){ // automatic brake: look ahead along the nose; if the road ends inside the stopping distance, slow down (never below 6 m/s)
+    const D=vf*.8+vf*vf/36;for(let d=6;d<=D+6;d+=4){if(!onRoadAt(car.x+fx*d,car.y+fy*d,1.6)){vf=Math.max(6,vf-(26*dt));autoB=true;break}}}
   if(inPit&&vf>maxF)vf-=(vf-maxF)*Math.min(1,6*dt);
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
   {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
-  car.a+=car.steer*CC.turn*turnK*dt*(hand?1.35:1);
+  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?1.35:1);
   vs*=Math.exp(-(hand?1.2:CC.grip)*dt);
   if(Math.abs(vs)>3)skid.push([car.x,car.y,car.a]);
   const nfx=Math.cos(car.a),nfy=Math.sin(car.a);
@@ -882,8 +891,33 @@ function stepCar(dt){
   const n=Math.ceil(Math.hypot(car.vx,car.vy)*dt/1.5)||1;
   for(let i=0;i<n;i++){car.x+=car.vx*dt/n;car.y+=car.vy*dt/n;keepOnRoad()}
   if(skid.length>300)skid.splice(0,skid.length-300);
-  updateEngine(dt,up,vs);
+  logStep(dt,up,down,vf);updateEngine(dt,up,vs);
 }
+let autoB=false,contact=false;
+function onRoadAt(x,y,m){const G=MAP.G,cx=Math.floor(x/G),cy=Math.floor(y/G);
+  for(let gx=cx-1;gx<=cx+1;gx++)for(let gy=cy-1;gy<=cy+1;gy++){const L=MAP.rgrid.get(gx+','+gy);if(!L)continue;
+    for(const[a,b,wi]of L){const dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));if(Math.hypot(a[0]+dx*t-x,a[1]+dy*t-y)<MAP.ways[wi].hw-m)return true}}
+  return false}
+/* ---- play log: helps understand where kids struggle (crashes, throttle, brake, wall time, stops) ---- */
+let LOG=null;
+function logStart(){logSave();LOG={t0:Date.now(),mode:MAP&&MAP.pista?'pista '+(MAP.pistaId||''):(trip&&trip.free?'passeio':trip&&trip.demo?'demo':'viagem'),car:CARS[sel.car].id,ctl:sel.ctl,facil:sel.facil,
+  T:0,thr:0,brk:0,stop:0,wall:0,bat:0,fortes:0,auto:0,flips:0,maxKmh:0,sumKmh:0,ev:[],s:[],_a:0,_st:0,_sd:0,_stopRun:0,_maxStop:0}}
+function logEv(k,o){if(!LOG||LOG.ev.length>300)return;LOG.ev.push(Object.assign({t:+LOG.T.toFixed(1),k},o||{}))}
+function logStep(dt,up,down,vf){if(!LOG||paused)return;const L=LOG,kmh=Math.abs(vf)*3.6;L.T+=dt;if(up)L.thr+=dt;if(down)L.brk+=dt;
+  if(kmh<3){L.stop+=dt;L._stopRun+=dt;if(L._stopRun>L._maxStop)L._maxStop=L._stopRun}else L._stopRun=0;
+  if(contact){L.wall+=dt}if(autoB){L.auto+=dt;if(!L._ab){L._ab=1;logEv('freio_auto',{kmh:Math.round(kmh)})}}else L._ab=0;
+  const sd=Math.sign(car.steer*(Math.abs(car.steer)>.3));if(sd&&L._sd&&sd!==L._sd)L.flips++;if(sd)L._sd=sd;
+  L.sumKmh+=kmh*dt;if(kmh>L.maxKmh)L.maxKmh=kmh;L._a+=dt;if(L._a>=1){L._a=0;if(L.s.length<900)L.s.push([Math.round(L.T),Math.round(kmh),up?1:0,down?1:0,Math.round(car.steer*10),contact?1:0])}
+  contact=false}
+function logSum(L){const m=Math.max(L.T,1)/60,p=x=>Math.round(100*x/Math.max(L.T,1));
+  return `${new Date(L.t0).toLocaleString('pt-BR')} · ${L.mode} · carro ${L.car} · ${L.ctl} · ${L.facil==='on'?'FÁCIL':'normal'}\n`+
+  `  jogou ${Math.round(L.T)} s · média ${Math.round(L.sumKmh/Math.max(L.T,1))} km/h · máx ${Math.round(L.maxKmh)}\n`+
+  `  acelerador ${p(L.thr)}% · freio ${p(L.brk)}% · parado ${p(L.stop)}% (maior parada ${Math.round(L._maxStop)} s)\n`+
+  `  batidas ${L.bat} (${(L.bat/m).toFixed(1)}/min, fortes ${L.fortes}) · raspando no muro ${p(L.wall)}% do tempo\n`+
+  `  freio automático ${p(L.auto)}% · viradas de direção trocando de lado ${L.flips}\n`+
+  (L.ev.length?'  eventos: '+L.ev.slice(-12).map(e=>`${e.t}s ${e.k}${e.kmh!=null?' '+e.kmh+'km/h':''}`).join('; ')+'\n':'')}
+function logSave(){if(!LOG||LOG.T<3)return;const all=store.get('logs',[]).filter(x=>x.t0!==LOG.t0);const c=Object.assign({},LOG);c.s=LOG.s.slice(-300);all.push(c);while(all.length>8)all.shift();store.set('logs',all)}
+addEventListener('pagehide',logSave);setInterval(()=>{if(LOG&&!paused)logSave()},15000);
 function keepOnRoad(){
   // inside if the car centre (plus half its width) is within some road capsule
   const margin=0.9;let best=null,bs=-1e9;
@@ -895,8 +929,8 @@ function keepOnRoad(){
   const[qx,qy,d,lim]=best;const ux=(car.x-qx)/(d||1),uy=(car.y-qy)/(d||1);
   car.x=qx+ux*Math.max(0,lim);car.y=qy+uy*Math.max(0,lim);
   const vn=car.vx*ux+car.vy*uy;
-  if(vn>0){car.vx-=vn*ux;car.vy-=vn*uy;car.vx*=.985;car.vy*=.985;
-    const sp=Math.hypot(car.vx,car.vy);if(sp>2||vn>2){if(bumpT<=0){crash(Math.max(vn,sp*.4));bumpT=.22}if(sparks.length<120)for(let i=0;i<3;i++)sparks.push([qx+ux*lim,qy+uy*lim,(Math.random()-.5)*6-car.vx*.3,(Math.random()-.5)*6-car.vy*.3,.35+Math.random()*.2])}
+  if(vn>0){contact=true;car.vx-=vn*ux;car.vy-=vn*uy;car.vx*=.985;car.vy*=.985;
+    const sp=Math.hypot(car.vx,car.vy);if(sp>2||vn>2){if(bumpT<=0){crash(Math.max(vn,sp*.4));bumpT=.22;if(LOG&&LOG.T-(LOG._lb||-9)>1){LOG._lb=LOG.T;LOG.bat++;if(vn>4)LOG.fortes++;logEv('bate',{kmh:Math.round(sp*3.6),vn:+vn.toFixed(1)})}}if(sparks.length<120)for(let i=0;i<3;i++)sparks.push([qx+ux*lim,qy+uy*lim,(Math.random()-.5)*6-car.vx*.3,(Math.random()-.5)*6-car.vy*.3,.35+Math.random()*.2])}
     // slide along the wall: turn the nose gently to follow it
     const tx=-uy,ty=ux,fx=Math.cos(car.a),fy=Math.sin(car.a),dir=(fx*tx+fy*ty)>=0?1:-1,ta=Math.atan2(ty*dir,tx*dir);let d=ta-car.a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;if(Math.abs(d)<1.3)car.a+=d*0.08}
 }
@@ -968,7 +1002,7 @@ function arrive(){
   const f=$('fade');f.innerHTML=`Você chegou! 🏁<br><span style="font-size:17px;font-weight:600">${esc(trip.dest)}<br>${fmtD(trip.dist)} em ${Math.floor(t/60)} min ${Math.round(t%60)} s · ${fines} ${fines===1?'infração':'infrações'}</span><br><span style="font-size:15px">Toque para voltar ao menu</span>`;
   f.style.opacity=1;f.style.pointerEvents='auto';f.onclick=()=>{f.onclick=null;f.style.opacity=0;f.style.pointerEvents='none';trip=null;openMenu()};
 }
-function showGame(){document.body.classList.toggle('pista',!!(MAP&&MAP.pista));$('lapHud').style.display=MAP&&MAP.pista?'block':'none';cop=null;caughtT=0;$('menu').style.display='none';document.body.classList.add('playing');running=true;paused=false;if(trip&&!trip.start)trip.start=performance.now();lookNow=MAP.lat0==null||MAP.pista?'map':sel.look;$('attr').textContent=lookNow==='map'?'© OpenStreetMap':lookNow==='satgoogle'?'Imagens © Google · © OpenStreetMap':'Imagens © Esri, Maxar, Earthstar · © OpenStreetMap'}
+function showGame(){setTimeout(logStart,0);document.body.classList.toggle('pista',!!(MAP&&MAP.pista));$('lapHud').style.display=MAP&&MAP.pista?'block':'none';cop=null;caughtT=0;$('menu').style.display='none';document.body.classList.add('playing');running=true;paused=false;if(trip&&!trip.start)trip.start=performance.now();lookNow=MAP.lat0==null||MAP.pista?'map':sel.look;$('attr').textContent=lookNow==='map'?'© OpenStreetMap':lookNow==='satgoogle'?'Imagens © Google · © OpenStreetMap':'Imagens © Esri, Maxar, Earthstar · © OpenStreetMap'}
 
 /* ================= render ================= */
 function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -1228,7 +1262,7 @@ function pistaDeco(w){
     rect(k,pitSd*(off0+13.5),13.5,8.5,'#e9e7e1','rgba(0,0,0,.28)',.3);rect(k,pitSd*(off0+10.6),11.5,1.6,col,null,0);
     rect(k,pitSd*(off0+15.2),12,4.5,'#d7d4cc',null,0)}
   // pit entry / exit signs (small coloured blocks)
-  for(const k of[ENT+2,EXT-2])rect(k,pitSd*(hw+9),3,1.2,k<0?'#16a34a':'#dc2626','#fff',.2);
+  for(const k of[ENT+2,EXT-2])rect(k,pitSd*(hw-1+(off0-hw+1)*prof(k)+8),1.2,3,k<0?'#16a34a':'#dc2626','#fff',.2); // beside the lane, never across it
   // ---- main grandstand opposite the pit lane + canopy
   for(let k=-10;k<=10;k+=2){const col=TEAMS[(k/2+20)%TEAMS.length];rect(k,stSd*(hw+13),26,9,'#cfd3da','rgba(0,0,0,.25)',.3);
     for(let r=0;r<3;r++)rect(k,stSd*(hw+9.5+r*3),24,2.4,r%2?col:'#f8fafc',null,0)}
@@ -1518,7 +1552,11 @@ async function playPista(id){audioInit();const p=pistasIdx.find(q=>q.id===id);
   catch(e){say('Não deu para abrir a pista ('+e.message+').')}}
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vPistas')drawPistas();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
-function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${esc(o.n)}</button>`).join('');
+const CTL_IC={
+arrows:'<svg viewBox="0 0 64 44" width="64" height="44"><g fill="currentColor"><rect x="3" y="6" width="26" height="32" rx="8" opacity=".9"/><rect x="35" y="6" width="26" height="32" rx="8" opacity=".9"/></g><g fill="#fff"><path d="M20 14l-9 8 9 8z"/><path d="M44 14l9 8-9 8z"/></g></svg>',
+wheel:'<svg viewBox="0 0 64 44" width="64" height="44"><g transform="rotate(-18 32 22)" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"><circle cx="32" cy="22" r="17"/><circle cx="32" cy="22" r="4" fill="currentColor"/><path d="M15 22h13M36 22h13M32 26v13"/></g><path d="M10 6q-6 10 0 20M54 6q6 10 0 20" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 3" opacity=".6"/></svg>',
+tilt:'<svg viewBox="0 0 64 44" width="64" height="44"><g transform="rotate(-25 32 22)"><rect x="22" y="2" width="20" height="38" rx="5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="35" r="2" fill="currentColor"/></g><path d="M8 10q-3 12 4 24M56 10q3 12-4 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="3 3"/><path d="M12 34l-6-3 1 7zM52 34l6-3-1 7z" fill="currentColor"/></svg>'};
+function opts(el,list,key){el.innerHTML=list.map(o=>`<button class="opt${sel[key]===o.id?' sel':''}" data-v="${o.id}">${o.ic?`<span class="ic">${o.ic}</span>`:''}${esc(o.n)}</button>`).join('');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=b.dataset.v;sel[key]=isNaN(+v)?v:+v;store.set(key==='look'?'look3':key,sel[key]);opts(el,list,key);if(key==='ctl')applyCtl()})}
 function drawShow(){const c=$('carShow'),g=c.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);
   g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.ellipse(280,140,230,95,0,0,7);g.fill();
@@ -1532,10 +1570,14 @@ opts($('wids'),[{id:0,n:'Só o caminho'},{id:100,n:'Rua e vizinhança'},{id:300,
   opts($('cams'),[{id:'heading',n:'Segue o carro'},{id:'north',n:'Norte para cima'}],'cam');
   opts($('voices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'voice');
   opts($('polices'),[{id:'on',n:'Ligada'},{id:'off',n:'Desligada'}],'police');opts($('sounds'),[{id:'on',n:'Ligado'},{id:'off',n:'Desligado'}],'sound');
-  opts($('ctls'),[{id:'arrows',n:'Setas'},{id:'wheel',n:'Volante'},{id:'tilt',n:'Inclinar o celular'}],'ctl');
+  opts($('facils'),[{id:'off',n:'Normal'},{id:'on',n:'Fácil 🧒'}],'facil');
+  opts($('ctls'),[{id:'arrows',n:'Setas',ic:CTL_IC.arrows},{id:'wheel',n:'Volante',ic:CTL_IC.wheel},{id:'tilt',n:'Inclinar',ic:CTL_IC.tilt}],'ctl');
   drawShow();
 }
 
+$('logView').onclick=()=>{const o=$('logOut'),all=store.get('logs',[]);if(LOG&&LOG.T>=3&&!all.some(x=>x.t0===LOG.t0))all.push(LOG);o.style.display='block';o.textContent=all.length?all.slice().reverse().map(logSum).join('\n'):'Ainda não tem registro. Jogue um pouco e volte aqui.'};
+$('logCopy').onclick=async()=>{const all=store.get('logs',[]);const txt=JSON.stringify(all);try{await navigator.clipboard.writeText(txt);$('logCopy').textContent='Copiado ✓'}catch(e){$('logOut').style.display='block';$('logOut').textContent=txt}setTimeout(()=>$('logCopy').textContent='Copiar',1800)};
+$('logClear').onclick=()=>{store.set('logs',[]);$('logOut').style.display='none';LOG=null};
 // "Daqui" buttons: use GPS for the start point
 let useHere=false;
 async function reverseName(lat,lon){

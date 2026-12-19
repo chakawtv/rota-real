@@ -1241,16 +1241,27 @@ function pistaDeco(w){
     if(i%2===0){const c=pt(i,out*(hw+3.9));poly([[c[0]-1.1,c[1]-1.1],[c[0]+1.1,c[1]-1.1],[c[0]+1.1,c[1]+1.1],[c[0]-1.1,c[1]+1.1]],['#e5484d','#fff','#3b82f6'][(i/2)%3|0],'rgba(0,0,0,.35)',.2)}}
   // ---- trees scattered outside
   for(let j=0;j<n&&!MAP.urbano;j+=2)for(let k=0;k<2;k++){const sd=rg()<.5?-1:1;if(j<30||j>n-30)continue;const o=hw+22+rg()*35,c=pt(j,sd*o);let ok=true;for(let q=0;q<n;q++){const p2=at(q);if(Math.hypot(p2[0]-c[0],p2[1]-c[1])<hw+14){ok=false;break}}if(!ok)continue;D.trees.push({x:c[0],y:c[1],r:2.5+rg()*2.5,g:rg()<.5?'#6bbf59':'#4fa34a'})}
-  // ---- edge lines + barriers (open at the pit entry/exit), kerbs on the inside of bends
-  const gap=k=>{const m=((k%n)+n)%n,kk=m>n/2?m-n:m;return kk>=ENT-1&&kk<=EXT+1};
-  for(const sd of[-1,1]){let run=[],runs=[];for(let k=0;k<=n;k++){if(sd===pitSd&&gap(k)){if(run.length)runs.push(run);run=[]}else run.push(k)}if(run.length)runs.push(run);
-    for(const r of runs){if(r.length<2)continue;line(r.map(k=>pt(k,sd*(hw-.35))),'#fff',.45,null,'ground');line(r.map(k=>pt(k,sd*(hw+1.6))),'#aab0b8',1.1,null,'ground')}}
-  const tn=new Array(n).fill(0);for(let k=0;k<n;k++)tn[k]=turn(k);
-  const sm2=k=>{let t=0;for(let q=-3;q<=3;q++)t+=tn[((k+q)%n+n)%n];return t/7};
-  {const runs=[];for(let k=0;k<n;){const d=sm2(k);if(Math.abs(d)<.05||gap(k)){k++;continue}const sg=Math.sign(d);let e=k;while(e+1<n&&Math.sign(sm2(e+1))===sg&&Math.abs(sm2(e+1))>.03&&!gap(e+1))e++;runs.push([k,e,sg]);k=e+1}
-   const mer=[];for(const r of runs){const l=mer[mer.length-1];if(l&&l[2]===r[2]&&r[0]-l[1]<=4)l[1]=r[1];else mer.push([...r])}
-   for(const[k0,e,sg]of mer){if(e-k0<3)continue;const pts=[];for(let q=k0-1;q<=e+1;q++)pts.push(pt(q,sg*(hw-1.05)));
-     line(pts,'#e5484d',1.7,[2.8,2.8],'ground',0);line(pts,'#ffffff',1.7,[2.8,2.8],'ground',2.8)}}
+  // ---- edge lines + barriers (open at the pit entry/exit), kerbs on the inside of bends.
+  // built on a finer, smooth copy of the loop (3 m) so tight bends don't kink, with the offset limited by the local radius
+  const ST=3,Pf=(()=>{const o=[];for(let i=0;i<n;i++){const p0=at(i-1),p1=at(i),p2=at(i+1),p3=at(i+2),L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),m=Math.max(2,Math.round(L/ST));
+      for(let k=0;k<m;k++){const t=k/m,t2=t*t,t3=t2*t,c=j=>.5*((2*p1[j])+(-p0[j]+p2[j])*t+(2*p0[j]-5*p1[j]+4*p2[j]-p3[j])*t2+(-p0[j]+3*p1[j]-3*p2[j]+p3[j])*t3);o.push([c(0),c(1)])}}return o})();
+  const nf=Pf.length,F=j=>Pf[((j%nf)+nf)%nf];
+  const tf=j=>{const a=F(j-1),b=F(j+1),dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;return[dx/l,dy/l]};
+  const tnf=new Array(nf);for(let j=0;j<nf;j++){const a=tf(j-1),b=tf(j+1);tnf[j]=Math.atan2(a[0]*b[1]-a[1]*b[0],a[0]*b[0]+a[1]*b[1])}   // turn over ~2 steps
+  const smf=j=>{let t=0;for(let q=-4;q<=4;q++)t+=tnf[((j+q)%nf+nf)%nf];return t/9};            // signed turn per ~2 steps, smoothed
+  const rad=j=>{const d=Math.abs(smf(j));return d<1e-4?1e9:(2*ST)/d};
+  const ptf=(j,off,sd)=>{const p=F(j),t=tf(j);let o=off;if(sd&&smf(j)*sd>0)o=Math.min(off,Math.max(1.2,rad(j)*.8));return[p[0]-t[1]*sd*o,p[1]+t[0]*sd*o]};
+  const Lp=(()=>{let s=0;for(let i=0;i<n;i++){const a=at(i),b=at(i+1);s+=Math.hypot(b[0]-a[0],b[1]-a[1])}return s})(),perP=Lp/n;
+  const gap=j=>{const m=(((j*ST/perP)%n)+n)%n,kk=m>n/2?m-n:m;return kk>=ENT-1&&kk<=EXT+1};
+  const mkRuns=(sd,off)=>{let run=[],runs=[];for(let j=0;j<=nf;j++){const bad=(sd===pitSd&&gap(j))||(smf(j)*sd>0&&rad(j)<off*1.25);if(bad){if(run.length)runs.push(run);run=[]}else run.push(j)}if(run.length)runs.push(run);return runs.filter(r=>r.length>=3)};
+  for(const sd of[-1,1]){
+    for(const r of mkRuns(sd,hw-.35))line(r.map(j=>ptf(j,hw-.35,sd)),'#fff',.45,null,'ground');
+    for(const r of mkRuns(sd,hw+1.6))line(r.map(j=>ptf(j,hw+1.6,sd)),'#aab0b8',1.1,null,'ground')}
+  {const runs=[];for(let j=0;j<nf;){const d=smf(j),tightK=q=>rad(q)<hw*1.4;if(Math.abs(d)<.03||gap(j)||tightK(j)){j++;continue}const sg=Math.sign(d);let e=j;while(e+1<nf&&Math.sign(smf(e+1))===sg&&Math.abs(smf(e+1))>.018&&!gap(e+1)&&!tightK(e+1))e++;runs.push([j,e,sg]);j=e+1}
+   const mer=[];for(const r of runs){const l=mer[mer.length-1];let tg=false;if(l)for(let q=l[1];q<=r[0];q++)if(rad(q)<hw*1.4){tg=true;break}if(l&&l[2]===r[2]&&r[0]-l[1]<=12&&!tg)l[1]=r[1];else mer.push([...r])}
+   for(const[j0,e,sg]of mer){if(e-j0<10||MAP.urbano)continue;const pr=new Path2D(),pw=new Path2D(),all=[];
+     let acc=0;for(let q=j0;q<e;q++){const a=ptf(q,hw-1.9,sg),b=ptf(q,hw-.2,sg),c=ptf(q+1,hw-.2,sg),d=ptf(q+1,hw-1.9,sg),P2=Math.floor(acc/2.8)%2?pw:pr;acc+=Math.hypot(d[0]-a[0],d[1]-a[1]);P2.moveTo(a[0],a[1]);P2.lineTo(b[0],b[1]);P2.lineTo(c[0],c[1]);P2.lineTo(d[0],d[1]);P2.closePath();all.push(a,b)}
+     const bb=bbOf(all);D.ground.push({path:pr,fill:'#e5484d',bb});D.ground.push({path:pw,fill:'#ffffff',bb})}}
   // fans (fixed positions, they only bounce)
   for(let k=0;k<n;k+=3){if(gap(k)||rg()<.45)continue;const sd=rg()<.5?-1:1;for(let q=0;q<3;q++){const o=hw+4+rg()*3,al=(rg()-.5)*10,c=pt(k+Math.round(al/14),sd*o);D.crowd.push({x:c[0],y:c[1],c:CROWD[Math.floor(rg()*CROWD.length)],ph:rg()*6.28})}}
   // ---- drivable pit lane (80 km/h)

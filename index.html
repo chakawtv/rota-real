@@ -1272,7 +1272,7 @@ function locate(){if(userLL||!navigator.geolocation)return;try{navigator.geoloca
   inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
   inp.addEventListener('focus',()=>{cur=inp;locate()});inp.addEventListener('focus',()=>{if(last.inp===inp&&last.list.length&&inp.value.trim()===last.q)show(inp,last.list,last.rf)})}
  document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&!(e.target.closest&&e.target.closest('input')))hide()},true)
- addEventListener('resize',hide)}
+ addEventListener('resize',()=>{if(box.style.display==='block'&&last.inp)show(last.inp,last.list,last.rf)})}
 
 /* ================= fullscreen: button, X to leave, swipe up from the bottom edge to leave ================= */
 {const el=document.documentElement,can=!!(el.requestFullscreen||el.webkitRequestFullscreen);

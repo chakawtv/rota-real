@@ -228,7 +228,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ROOFS=['#d9694a','#c8553d','#e07b5a','#8096b0','#b8614a','#9a6a8a'];
 const PASTEL=['#ffd6d6','#ffe7b8','#d9f2c7','#cfe6ff','#e6d6ff','#ffd9ef','#fff3c4','#d4f5ef'];
 const KINDS={motorway:{w:17,lim:100,c:'#f2a33a',v:27},trunk:{w:15,lim:80,c:'#f7c04a',v:22},primary:{w:13,lim:60,c:'#fde68a',v:16},secondary:{w:11,lim:50,c:'#ffffff',v:14},tertiary:{w:10,lim:40,c:'#ffffff',v:12},residential:{w:8,lim:30,c:'#ffffff',v:9},service:{w:5.5,lim:20,c:'#ffffff',v:6}};
-const WS=1.4; // roads drawn/driven 40% wider so turns are comfortable
+const WS=1.55; // roads drawn/driven 55% wider so turns are comfortable
 function kindOf(h){h=(h||'').replace('_link','');if(h==='unclassified'||h==='living_street'||h==='road')return'residential';return KINDS[h]?h:'service'}
 
 let MAP=null;
@@ -1046,8 +1046,8 @@ function drawRouteLine(vx0,vy0,vx1,vy1){
 }
 function render(){
   const s=Math.hypot(car.vx,car.vy);slopeS+=(Math.max(-.2,Math.min(.2,slope))-slopeS)*.03;
-  const base=lookNow==="map"?15:12;
-  const tz=Math.max(4.5,Math.min(base,base+1-s*0.2))*(Math.min(W,H)<500?0.9:1)*(1+slopeS*1.1);zoom+=(tz-zoom)*0.04;
+  const base=lookNow==="map"?16:13;
+  const tz=Math.max(7,Math.min(base,base+1-s*0.12))*(1+slopeS*1.1);zoom+=(tz-zoom)*0.04;
   const targetA=sel.cam==='heading'?-car.a-Math.PI/2:0;let da=targetA-camA;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;camA+=da*0.07;
   const sc=zoom*DPR;
   ctx.setTransform(1,0,0,1,0,0);

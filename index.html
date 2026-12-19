@@ -849,11 +849,12 @@ function gearStep(sp,dt){const E=ENGINES[CARS[sel.car].id],tops=gearTops();
   G.shiftT=Math.max(0,G.shiftT-dt);
   const lo=G.gear>1?tops[G.gear-2]*.7:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
   return{tops,frac,pull:G.shiftT>0?0:(.55+.45*(1-Math.pow(frac,3)))}}
-function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;
-  const R=Pz.inPit?150:42;let on=false;for(const p of Pz.pitPts)if((p[0]-car.x)**2+(p[1]-car.y)**2<R){on=true;break}
-  // must hold the new state for 0.6 s before it counts (no flicker on the edges of the lane)
-  const now=performance.now();if(on===Pz.inPit){Pz.chg=0}else{if(!Pz.chg)Pz.chg=now;else if(now-Pz.chg>600){Pz.inPit=on;Pz.chg=0;if(on)flash('Entrando no pit lane · 80 km/h',2.2);else flash('Saindo do pit lane',1.6)}}
-  return !!Pz.inPit}
+function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz.inPit===undefined)Pz.inPit=false;
+  // distance to the pit-lane centre line (segments, so a fast car can't skip over it); hysteresis: enter < 6.5 m, leave > 10 m
+  const R=Pz.inPit?10:6.5,P=Pz.pitPts;let d=1e9;
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((car.x-a[0])*dx+(car.y-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));d=Math.min(d,Math.hypot(a[0]+dx*t-car.x,a[1]+dy*t-car.y))}
+  const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
+  return Pz.inPit}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;

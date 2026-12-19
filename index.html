@@ -743,13 +743,16 @@ function updateEngine(dt,up,vs){
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
 const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v3/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1,bang:.5},f1:{f:'sons/v3/f1',bang:.3},muscle:{f:'sons/v3/muscle',sc:1,bang:1},gt:{f:'sons/v3/gt',turbo:1,bang:1},ita:{f:'sons/v3/ita',turbo:.9,bang:1},hatch:{f:'sons/v3/hatch',turbo:.8,bang:.5}};
 const KIT={};let SE=null;
+// reads the 16-bit PCM samples of a WAV ourselves: decodeAudioData would resample to the device rate (44.1/48 kHz) and every sample position in the json would be wrong
+function wavPCM(ab){const dv=new DataView(ab);let p=12;while(p+8<=ab.byteLength){const id=String.fromCharCode(dv.getUint8(p),dv.getUint8(p+1),dv.getUint8(p+2),dv.getUint8(p+3)),sz=dv.getUint32(p+4,true);
+    if(id==='data'){const n=Math.min(sz,ab.byteLength-p-8)>>1,f=new Float32Array(n);for(let i=0;i<n;i++)f[i]=dv.getInt16(p+8+i*2,true)/32768;return f}p+=8+sz+(sz&1)}return null}
 function kitLoad(id){if(KIT[id]||!KITS[id]||!AC)return;KIT[id]={loading:1};
   Promise.all([fetch(KITS[id].f+'.json').then(r=>r.json()),fetch(KITS[id].f+'.wav').then(r=>r.arrayBuffer())])
-  .then(([m,ab])=>new Promise((ok,no)=>AC.decodeAudioData(ab,ok,no)).then(b=>{
-    // WAV without codec: sample positions in the json are exact (no encoder delay), every loop is a whole number of engine cycles
-    const d=b.getChannelData(0),bufs=[];
-    for(let p=0;p<m.pontos.length;p++){const pr=[];for(let k=0;k<2;k++){const s=m.inicio_amostras[p*2+k],n=m.loop_amostras[p*2+k],nb=AC.createBuffer(1,n,b.sampleRate);nb.getChannelData(0).set(d.subarray(s,s+n));pr.push(nb)}bufs.push(pr)}
-    KIT[id]={m,bufs}}))
+  .then(([m,ab])=>{
+    // sample positions in the json are exact: every loop is a whole number of engine cycles, buffers keep the file's own rate (the browser resamples on playback)
+    const d=wavPCM(ab),bufs=[];if(!d)throw 0;
+    for(let p=0;p<m.pontos.length;p++){const pr=[];for(let k=0;k<2;k++){const s=m.inicio_amostras[p*2+k],n=m.loop_amostras[p*2+k],nb=AC.createBuffer(1,n,m.taxa||22050);nb.getChannelData(0).set(d.subarray(s,s+n));pr.push(nb)}bufs.push(pr)}
+    KIT[id]={m,bufs}})
   .catch(()=>{KIT[id]={fail:1}})}
 function seNoise(){if(!seNoise.b){const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;seNoise.b=b}return seNoise.b}
 function seBuild(id){seStop();const K=KIT[id],C=KITS[id],t=AC.currentTime;

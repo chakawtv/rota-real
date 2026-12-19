@@ -726,7 +726,8 @@ function updateEngine(dt,up,vs){
     const cid=CARS[sel.car].id,K=KIT[cid];if(KITS[cid]&&!K)kitLoad(cid);const useK=!!(K&&K.bufs);
     if(useK){if(!SE||SE.id!==cid)seBuild(cid);seUpdate(dt,up,E)}else if(SE)seStop();
     if(ENG.wg)ENG.wg.gain.setTargetAtTime(useK?0:1,t,.05);
-    if(ENG.node){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
+    if(ENG.node&&useK&&!ENG.nd){try{ENG.node.disconnect()}catch(e){}ENG.nd=1} // the old synth is not needed while a kit plays
+    if(ENG.node&&!useK){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
     engG.gain.setTargetAtTime((on&&(ENG.node||useK))?.34:0,t,.05);
     ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
     return}
@@ -754,14 +755,14 @@ function seNoise(){if(!seNoise.b){const b=AC.createBuffer(1,AC.sampleRate*2,AC.s
 function seBuild(id){seStop();const K=KIT[id],C=KITS[id],t=AC.currentTime;
   if(!seBuild.lim){const sh=AC.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=(i/1023.5-1)*1.5;cv[i]=Math.tanh(x*1.2)/Math.tanh(1.2)}sh.curve=cv;const pre=AC.createGain();pre.gain.value=1/1.5;pre.connect(sh);sh.connect(engG);seBuild.lim=pre}
   const bus=AC.createGain();bus.gain.value=0;bus.gain.setTargetAtTime(1,t,.08);bus.connect(seBuild.lim);
-  const v=K.bufs.map(pr=>pr.map(b=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(bus);s.start(t,Math.random()*b.duration);return{s,g}}));
+  const v=K.bufs.map(pr=>pr.map(()=>null)); // voices are created only while they are audible (18 always-running sources overloaded phones)
   const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,onT:0,lift:0,er:K.m.pontos[0]};
   const osc=(type,g)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=type;gg.gain.value=0;o.connect(gg);gg.connect(bus);o.start();S.src.push(o);return{o,g:gg}};
   const noise=(fc,Q)=>{const s=AC.createBufferSource();s.buffer=seNoise();s.loop=true;s.playbackRate.value=.9+Math.random()*.2;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=fc;f.Q.value=Q;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();S.src.push(s);return{g}};
   if(C.turbo){S.tw=osc('sine');S.tw2=osc('sine');S.tn=noise(5200,.8)}
   if(C.sc){const w=AC.createPeriodicWave(new Float32Array([0,1,.5,0]),new Float32Array([0,0,0,.25]));S.sw=osc('sine');S.sw.o.setPeriodicWave(w);S.sw2=osc('sine');S.sn=noise(3500,.7)}
   SE=S}
-function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{S.v.forEach(p=>p.forEach(x=>x.s.stop()));S.src.forEach(x=>x.stop());S.bus.disconnect()}catch(e){}},400);SE=null}
+function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{S.v.forEach(p=>p.forEach(x=>{if(x)x.s.stop()}));S.src.forEach(x=>x.stop());S.bus.disconnect()}catch(e){}},400);SE=null}
 function seBiq(type,fc,Q){const sr=AC.sampleRate,w=2*Math.PI*fc/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
   const f=type==='lp'?{b0:(1-c)/2/a0,b1:(1-c)/a0,b2:(1-c)/2/a0}:{b0:al/a0,b1:0,b2:-al/a0};Object.assign(f,{a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0});
   return x=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}}
@@ -782,7 +783,10 @@ function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
   const on=up&&ENG.shiftT<=0?1:0;S.load+=(on-S.load)*Math.min(1,dt*(on?14:9));
   let i=0;while(i<P.length-2&&er>P[i+1])i++;const x=Math.max(0,Math.min(1,Math.log(er/P[i])/Math.log(P[i+1]/P[i])));
   for(let j=0;j<P.length;j++){const xs=Math.max(0,Math.min(1,(x-.3)/.4)),xe=xs*xs*(3-2*xs),w=j===i?Math.cos(xe*Math.PI/2):j===i+1?Math.sin(xe*Math.PI/2):0,r=er/P[j];
-    for(let k=0;k<2;k++){const V=S.v[j][k],g=w*(k?(1-S.load)*.62:S.load)*.8;V.g.gain.setTargetAtTime(g,t,.03);if(w>0||V.r==null||Math.abs(V.r-r)>.01){V.s.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,r)),t,.02);V.r=r}}}
+    for(let k=0;k<2;k++){let V=S.v[j][k];const g=w*(k?(1-S.load)*.62:S.load)*.8;
+      if(g>.003){if(!V){const b=S.K.bufs[j][k],src=AC.createBufferSource();src.buffer=b;src.loop=true;const gn=AC.createGain();gn.gain.value=0;src.connect(gn);gn.connect(S.bus);src.playbackRate.value=Math.max(.5,Math.min(2,r));src.start(t,Math.random()*b.duration);V=S.v[j][k]={s:src,g:gn,r,z:0}}
+        V.z=0;V.g.gain.setTargetAtTime(g,t,.03);if(Math.abs(V.r-r)>.004){V.s.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,r)),t,.02);V.r=r}}
+      else if(V){V.g.gain.setTargetAtTime(0,t,.03);V.z+=dt;if(V.z>.4){try{V.s.stop();V.s.disconnect();V.g.disconnect()}catch(e){}S.v[j][k]=null}}}}
   const g=er/m.redline;
   if(C.turbo){const carga=Math.max(0,Math.min(1,(g-.3)/.5))*on;S.boost+=(carga-S.boost)*(1-Math.exp(-dt/(carga>S.boost?.7:.12)));
     const f=1800+6500*S.boost*Math.max(.2,Math.min(1,g));S.tw.o.frequency.setTargetAtTime(f,t,.02);S.tw2.o.frequency.setTargetAtTime(f*2,t,.02);

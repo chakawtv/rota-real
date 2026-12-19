@@ -1671,7 +1671,7 @@ $('resume').onclick=()=>{audioInit();applyCtl();showGame()};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&/github\.io$/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
 view('vHome');drawMenu();applyCtl();
 MAP=buildMap(demoCity());placeCenter();
-window.__game={curveSpeed,CARS,CAR_VB,sel,SPR,ENGINES,ENGPROF,KITS,drawShow:()=>drawShow(),drawCarBody,get eng(){return ENG},get AC(){return AC},get engG(){return engG},bang:(f,l)=>seBang(AC.currentTime+.05,f,l),get SE(){return SE},nearestRoad:(x,y)=>nearestRoad(x,y),loadRoute:(c,l)=>loadRoute(c,l),get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
+window.__game={stepCar:(d)=>stepCar(d),curveSpeed,CARS,CAR_VB,sel,SPR,ENGINES,ENGPROF,KITS,drawShow:()=>drawShow(),drawCarBody,get eng(){return ENG},get AC(){return AC},get engG(){return engG},bang:(f,l)=>seBang(AC.currentTime+.05,f,l),get SE(){return SE},nearestRoad:(x,y)=>nearestRoad(x,y),loadRoute:(c,l)=>loadRoute(c,l),get se(){return SE},get kit(){return KIT},get ac(){return AC},get engG(){return engG},setFines:n=>{fines=n},get cop(){return cop},get tn(){return tn},car,keys,get MAP(){return MAP},get route(){return route},get trip(){return trip},get instr(){return instr},sel,demo:()=>$('demo').click()};
 }
 </script>
 </body>

@@ -73,6 +73,7 @@ body.playing #srchB{display:block}
 #tiltI{display:none;width:120px;height:58px;font-size:13px;font-weight:800;border-radius:30px}
 #pad.wheel .arr{display:none}#pad.wheel #wheel{display:grid}
 #pad.tilt .arr{display:none}#pad.tilt #tiltI{display:grid}
+.sv.dl .bar{height:8px;border-radius:5px;background:rgba(13,28,36,.12);margin-top:6px;overflow:hidden}.sv.dl .bar i{display:block;height:100%;background:#3ac36b;transition:width .4s}.sv.dl .pc{font-weight:800}
 .ver{text-align:center;font-size:11px;color:rgba(13,28,36,.4);margin-top:8px;letter-spacing:.5px}
 .ovl{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(circle at 50% 20%,rgba(255,240,200,.35),rgba(13,28,36,.75));padding:12px;overflow:auto;backdrop-filter:blur(3px)}
 .card{background:#fffdf5;color:var(--ink);border-radius:28px;max-width:520px;width:100%;padding:18px 18px 14px;box-shadow:0 14px 50px #0008;border:4px solid #fff}
@@ -164,7 +165,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       <div class="tiles">
         <button class="tile t1" data-go="vTrip"><b>🏁</b><span>Ir para um lugar</span></button>
         <button class="tile t2" data-go="vFree"><b>🚗</b><span>Passear por aqui</span></button>
-        <button class="tile t3" data-go="vSaved"><b>💾</b><span>Meus mapas</span></button>
+        <button class="tile t3" data-go="vSaved"><b>💾</b><span>Downloads</span></button>
         <button class="tile t4" id="bh"><b>🏙️</b><span>Teste em BH</span></button>
       </div>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
@@ -194,8 +195,9 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
     </section>
     <!-- SAVED -->
     <section id="vSaved" class="view">
-      <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Meus mapas</h2></div>
+      <div class="top"><button class="icon back" data-go="vHome" aria-label="Voltar">‹</button><h2 class="ttl">Downloads</h2></div>
       <p class="hint">Mapas que você já baixou. Eles abrem na hora, até sem internet.</p>
+      <div id="dlNow"></div>
       <div id="savedList"></div>
     </section>
     <!-- SETTINGS -->
@@ -401,7 +403,8 @@ function demoCity(){
 /* ================= online data ================= */
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 const loadEl=$('load');
-function say(t,p){loadEl.innerHTML='';if(!t)return;const d=document.createElement('div');d.textContent=t+(p!=null?' '+Math.round(p)+'%':'');loadEl.append(d);
+let DLnow=null;
+function say(t,p){loadEl.innerHTML='';if(!t){DLnow=null;return}if(p!=null)DLnow={t,p};const d=document.createElement('div');d.textContent=t+(p!=null?' '+Math.round(p)+'%':'');loadEl.append(d);
   if(p!=null){const b=document.createElement('div');b.className='bar';b.innerHTML='<i></i>';b.firstChild.style.width=Math.max(3,Math.min(100,p))+'%';loadEl.append(b)}}
 async function fetchJSON(url,opt,label,onBytes){
   const res=await fetch(url,opt);if(!res.ok)throw new Error(label+' respondeu '+res.status);
@@ -1318,9 +1321,15 @@ const DB={db:null,async open(){if(this.db)return this.db;return this.db=await ne
   async list(){try{const db=await this.open();return await new Promise(ok=>{const out=[];const c=db.transaction('maps').objectStore('maps').openCursor();c.onsuccess=()=>{const k=c.result;if(k){const v=k.value;out.push({id:v.id,kind:v.kind,name:v.name,date:v.date,stages:v.stages?v.stages.length:0,have:v.raws?v.raws.filter(Boolean).length:1});k.continue()}else ok(out)};c.onerror=()=>ok(out)})}catch(e){return[]}},
   get(id){return this.tx('readonly',st=>st.get(id))}};
 function saveTrip(){if(!trip||!trip.id)return;DB.put({id:trip.id,kind:'trip',name:trip.label,date:Date.now(),stages:trip.stages,raws:trip.raws,dist:trip.dist,dest:trip.dest})}
+let dlTimer=0;
+function drawDlNow(){const el=$('dlNow');if(!el)return;if(!$('vSaved').classList.contains('on')){clearInterval(dlTimer);dlTimer=0;return}
+  el.innerHTML=DLnow?`<div class="sv dl"><div><b>⬇️ Baixando agora</b><small>${esc(DLnow.t)}</small><div class="bar"><i style="width:${Math.round(DLnow.p)}%"></i></div></div><span class="pc">${Math.round(DLnow.p)}%</span></div>`:'';
+  if(!DLnow&&dlWas){dlWas=false;drawSaved()}else if(DLnow)dlWas=true}
+let dlWas=false;
 async function drawSaved(){
+  if(!dlTimer){dlTimer=setInterval(drawDlNow,500)}drawDlNow();
   const L=(await DB.list()).sort((a,b)=>b.date-a.date),el=$('savedList');
-  if(!L.length){el.innerHTML='<p class="hint">Nenhum mapa ainda. Quando você passear ou fizer uma viagem, o mapa fica guardado aqui.</p>';return}
+  if(!L.length){el.innerHTML='<p class="hint">Nenhum download ainda. Quando você passear ou fizer uma viagem, o mapa fica guardado aqui.</p>';return}
   el.innerHTML=L.map(m=>`<div class="sv"><div><b>${m.kind==='trip'?'🏁 ':'🚗 '}${esc(m.name)}</b><small>${new Date(m.date).toLocaleDateString('pt-BR')}${m.kind==='trip'?' · '+m.have+' de '+m.stages+' etapa'+(m.stages>1?'s':''):''}</small></div><button class="play" data-id="${esc(m.id)}">Jogar</button><button class="del" data-del="${esc(m.id)}" aria-label="Apagar">🗑</button></div>`).join('')
     +'<button class="link" id="delAll">Apagar todos os mapas</button>';
   el.querySelectorAll('.play').forEach(b=>b.onclick=()=>playSaved(b.dataset.id));

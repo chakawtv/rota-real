@@ -72,6 +72,21 @@ def limpar(d):
     pts = best[1][:-1]
     return pts, True
 
+def largada(pts):
+    """gira a volta para largar no meio de uma reta comprida, longe de outros trechos da pista"""
+    n = len(pts); best = None
+    for i in range(n):
+        tur = 0; ok = True
+        for k in range(-10, 10):
+            a, b, c = pts[(i + k - 1) % n], pts[(i + k) % n], pts[(i + k + 1) % n]
+            d = math.atan2(b[1]-a[1], b[0]-a[0]); e = math.atan2(c[1]-b[1], c[0]-b[0]); t = (e - d + math.pi) % (2 * math.pi) - math.pi
+            tur += abs(t)
+        clear = min(math.hypot(pts[i][0]-pts[j][0], pts[i][1]-pts[j][1]) for j in range(n) if min((i - j) % n, (j - i) % n) > 25)
+        sc = tur + (0 if clear >= 90 else 50 + (90 - clear))
+        if best is None or sc < best[0]: best = (sc, i)
+    i = best[1]
+    return pts[i:] + pts[:i]
+
 def main():
     for f in sorted(glob.glob("pistas/*.json")):
         if f.endswith("index.json"): continue
@@ -81,7 +96,7 @@ def main():
         if not r: print("sem pista", f); continue
         pts, closed = r
         pts = resample(chaikin(pts, closed, 3), 14, closed)
-        if closed: pts = pts + [pts[0]]
+        if closed: pts = largada(pts); pts = pts + [pts[0]]
         flat = [int(round(v * 10)) for p in pts for v in p]
         d["w"] = [["raceway", "Pista", 0, "", "", flat, 0]]
         d["b"] = []; d["s"] = []

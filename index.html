@@ -1361,7 +1361,7 @@ async function drawPistas(){const el=$('pistaList');
 async function playPista(id){audioInit();const p=pistasIdx.find(q=>q.id===id);
   try{const js=await fetchJSON('pistas/'+id+'.json',{},'Carregando '+p.nome,(g,l)=>say('Carregando '+p.nome,l?g/l*100:null));
     const raw=fromBaked(js);say('Montando a pista…');await sleep(30);trip=null;fines=0;MAP=buildMap(raw);
-    const st=raw.start||[0,0];placeNear(st[0],st[1],true);showGame();flash(p.nome,2);say('')}
+    let st=raw.start||[0,0],bl=0;for(const w of MAP.ways)if(w.kind==='raceway'&&!/pit|box/i.test(w.name)&&w.pts.length>bl){bl=w.pts.length;st=w.pts[0]}placeNear(st[0],st[1],true);showGame();flash(p.nome,2);say('')}
   catch(e){say('Não deu para abrir a pista ('+e.message+').')}}
 function view(id){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===id));say('');if(id==='vSaved')drawSaved();if(id==='vPistas')drawPistas();if(id==='vHome')drawShow()}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>view(b.dataset.go)));
@@ -1448,7 +1448,7 @@ $('bh').onclick=async()=>{
 };
 function placeNear(x0,y0,any){
   let best=null,bd=1e18;
-  for(const w of MAP.ways){if(any?w.kind!=='raceway':(w.kind==='service'||!w.name))continue;for(let i=1;i<w.pts.length;i++){const a=w.pts[i-1],b=w.pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x0-a[0])*dx+(y0-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));const x=a[0]+dx*t,y=a[1]+dy*t,d=(x-x0)**2+(y-y0)**2;if(d<bd){bd=d;best=[x,y,Math.atan2(dy,dx)]}}}
+  for(const w of MAP.ways){if(any?w.kind!=='raceway'||/pit|box/i.test(w.name):(w.kind==='service'||!w.name))continue;for(let i=1;i<w.pts.length;i++){const a=w.pts[i-1],b=w.pts[i],dx=b[0]-a[0],dy=b[1]-a[1],l2=dx*dx+dy*dy||1;let t=((x0-a[0])*dx+(y0-a[1])*dy)/l2;t=Math.max(0,Math.min(1,t));const x=a[0]+dx*t,y=a[1]+dy*t,d=(x-x0)**2+(y-y0)**2;if(d<bd){bd=d;best=[x,y,Math.atan2(dy,dx)]}}}
   if(!best){placeCenter();return}
   car.x=best[0];car.y=best[1];car.a=best[2];car.vx=car.vy=0;camA=sel.cam==='heading'?-car.a-Math.PI/2:0;skid=[];
 }

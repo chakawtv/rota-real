@@ -228,6 +228,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const ROOFS=['#d9694a','#c8553d','#e07b5a','#8096b0','#b8614a','#9a6a8a'];
 const PASTEL=['#ffd6d6','#ffe7b8','#d9f2c7','#cfe6ff','#e6d6ff','#ffd9ef','#fff3c4','#d4f5ef'];
 const KINDS={motorway:{w:17,lim:100,c:'#f2a33a',v:27},trunk:{w:15,lim:80,c:'#f7c04a',v:22},primary:{w:13,lim:60,c:'#fde68a',v:16},secondary:{w:11,lim:50,c:'#ffffff',v:14},tertiary:{w:10,lim:40,c:'#ffffff',v:12},residential:{w:8,lim:30,c:'#ffffff',v:9},service:{w:5.5,lim:20,c:'#ffffff',v:6}};
+const WS=1.4; // roads drawn/driven 40% wider so turns are comfortable
 function kindOf(h){h=(h||'').replace('_link','');if(h==='unclassified'||h==='living_street'||h==='road')return'residential';return KINDS[h]?h:'service'}
 
 let MAP=null;
@@ -235,11 +236,24 @@ function buildMap(raw){
   const m={name:raw.name,ways:[],bld:[],areas:raw.areas||[],nodes:[],adj:[],key:new Map(),minX:1e9,minY:1e9,maxX:-1e9,maxY:-1e9,G:40,bgrid:new Map(),rgrid:new Map(),signs:[],lat0:raw.lat0,lon0:raw.lon0};
   const cell=(x,y)=>Math.floor(x/m.G)+','+Math.floor(y/m.G);
   const node=p=>{const k=Math.round(p[0]*2)+'_'+Math.round(p[1]*2);let i=m.key.get(k);if(i==null){i=m.nodes.length;m.key.set(k,i);m.nodes.push(p);m.adj.push([])}return i};
+  // rounded corners: cut every bend that is not a junction shared with another road (keeps the routing graph connected)
+  const used=new Map();const kk=p=>Math.round(p[0]*2)+'_'+Math.round(p[1]*2);
+  for(const w of raw.ways)for(const p of w.pts)used.set(kk(p),(used.get(kk(p))||0)+1);
+  const smooth=pts=>{let a=pts;for(let it=0;it<3;it++){if(a.length<3)break;const out=[a[0]];
+    for(let i=1;i<a.length-1;i++){const p=a[i],q=a[i-1],r=a[i+1];
+      if((used.get(kk(p))||0)>1){out.push(p);continue}
+      const ux=p[0]-q[0],uy=p[1]-q[1],vx=r[0]-p[0],vy=r[1]-p[1],lu=Math.hypot(ux,uy),lv=Math.hypot(vx,vy);
+      if(lu<.5||lv<.5){out.push(p);continue}
+      const cs=(ux*vx+uy*vy)/(lu*lv);if(cs>.985){out.push(p);continue} // nearly straight
+      const cu=Math.min(lu*.35,9),cv=Math.min(lv*.35,9);
+      out.push([p[0]-ux/lu*cu,p[1]-uy/lu*cu],[p[0]+vx/lv*cv,p[1]+vy/lv*cv])}
+    out.push(a[a.length-1]);a=out}return a};
   for(const w of raw.ways){
     if(w.pts.length<2)continue;
+    w.pts=smooth(w.pts);
     const kind=kindOf(w.kind),K=KINDS[kind];
-    let width=K.w;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(5,Math.min(24,ln*3.3*(w.oneway?1:1)+1.5));
-    if(w.oneway&&!ln)width=Math.max(5,width*0.7);
+    let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(30,(ln*3.3+1.5)*WS));
+    if(w.oneway&&!ln)width=Math.max(7,width*0.85);
     const path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
     w.pts.forEach((p,i)=>{i?path.lineTo(p[0],p[1]):path.moveTo(p[0],p[1]);bx0=Math.min(bx0,p[0]);by0=Math.min(by0,p[1]);bx1=Math.max(bx1,p[0]);by1=Math.max(by1,p[1])});
     const wi=m.ways.length,lim=parseInt(w.maxspeed)||K.lim;

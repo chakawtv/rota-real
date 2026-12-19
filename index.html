@@ -741,7 +741,7 @@ function updateEngine(dt,up,vs){
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
-const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v4/palio'},hyper:{f:'sons/v3/hyper'},f1:{f:'sons/v4/f1'},muscle:{f:'sons/v3/muscle'},gt:{f:'sons/v3/gt'},ita:{f:'sons/v3/ita'},hatch:{f:'sons/v5/hatch'}};
+const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v4/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1},f1:{f:'sons/v4/f1'},muscle:{f:'sons/v3/muscle',sc:1},gt:{f:'sons/v3/gt',turbo:1},ita:{f:'sons/v3/ita',turbo:.9},hatch:{f:'sons/v5/hatch',turbo:.8}};
 const KIT={};let SE=null;
 // reads the 16-bit PCM samples of a WAV ourselves: decodeAudioData would resample to the device rate (44.1/48 kHz) and every sample position in the json would be wrong
 function wavPCM(ab){const dv=new DataView(ab);let p=12;while(p+8<=ab.byteLength){const id=String.fromCharCode(dv.getUint8(p),dv.getUint8(p+1),dv.getUint8(p+2),dv.getUint8(p+3)),sz=dv.getUint32(p+4,true);
@@ -797,7 +797,7 @@ function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
   if(C.sc){S.thr+=(on-S.thr)*(1-Math.exp(-dt/(on>S.thr?.08:.25)));const f=er/60*28,a=.085*C.sc*Math.pow(Math.max(.1,Math.min(1,g)),1.3)*(.35+.65*S.thr);
     S.sw.o.frequency.setTargetAtTime(f,t,.02);S.sw2.o.frequency.setTargetAtTime(f/2,t,.02);S.sw.g.gain.setTargetAtTime(a,t,.03);S.sw2.g.gain.setTargetAtTime(a*.2,t,.03);S.sn.g.gain.setTargetAtTime(a*.3,t,.03)}
   if(S.prevOn&&!on){ // lifting off or shifting
-    if(C.turbo&&S.boost>.35)seBlow(S.boost,C.turbo,C.soft);
+    if(C.blow&&C.turbo&&S.boost>.35)seBlow(S.boost,C.turbo,C.soft);
     const shift=ENG.shiftT>0;
     if(C.bang&&!shift&&g>=.5&&S.onT>.5){ // lifting off at high revs: a burst of deep pops that thins out
       const q=3+(Math.random()*3|0);let w=t+.03+Math.random()*.04,f=.9;

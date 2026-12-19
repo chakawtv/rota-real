@@ -849,8 +849,11 @@ function gearStep(sp,dt){const E=ENGINES[CARS[sel.car].id],tops=gearTops();
   G.shiftT=Math.max(0,G.shiftT-dt);
   const lo=G.gear>1?tops[G.gear-2]*.7:0,frac=Math.max(0,Math.min(1,(sp-lo)/(tops[G.gear-1]-lo||1)));
   return{tops,frac,pull:G.shiftT>0?0:(.55+.45*(1-Math.pow(frac,3)))}}
-function pitZone(){const P=MAP&&MAP.pista&&MAP.pista.pitPts;if(!P)return false;let on=false;for(const p of P)if((p[0]-car.x)**2+(p[1]-car.y)**2<42){on=true;break}
-  if(on!==MAP.pista.inPit){MAP.pista.inPit=on;flash(on?'Pit lane: limite de 80 km/h':'Saindo do pit lane',1.6)}return on}
+function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;
+  const R=Pz.inPit?150:42;let on=false;for(const p of Pz.pitPts)if((p[0]-car.x)**2+(p[1]-car.y)**2<R){on=true;break}
+  // must hold the new state for 0.6 s before it counts (no flicker on the edges of the lane)
+  const now=performance.now();if(on===Pz.inPit){Pz.chg=0}else{if(!Pz.chg)Pz.chg=now;else if(now-Pz.chg>600){Pz.inPit=on;Pz.chg=0;if(on)flash('Entrando no pit lane · 80 km/h',2.2);else flash('Saindo do pit lane',1.6)}}
+  return !!Pz.inPit}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;

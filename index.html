@@ -251,6 +251,9 @@ function buildMap(raw){
   for(const w of raw.ways){
     if(w.pts.length<2)continue;
     w.pts=smooth(w.pts);
+    { // fixed points on the ground at least every 25 m, so the GPS line (which walks these points) cannot cut across a bend or leave the road
+      const src=w.pts,d=[src[0]];for(let i=1;i<src.length;i++){const a=src[i-1],b=src[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/25);for(let k=1;k<=n;k++)d.push(k===n?b:[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
+      w.pts=d}
     const kind=kindOf(w.kind),K=KINDS[kind];
     let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(30,(ln*3.3+1.5)*WS));
     if(w.oneway&&!ln)width=Math.max(7,width*0.85);
@@ -593,7 +596,7 @@ function astar(s,t){
   const push=(f,i)=>{heap.push([f,i]);let k=heap.length-1;while(k){const p=(k-1)>>1;if(heap[p][0]<=heap[k][0])break;[heap[p],heap[k]]=[heap[k],heap[p]];k=p}};
   const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let k=0;for(;;){const l=2*k+1,r=l+1;let m=k;if(l<heap.length&&heap[l][0]<heap[m][0])m=l;if(r<heap.length&&heap[r][0]<heap[m][0])m=r;if(m===k)break;[heap[m],heap[k]]=[heap[k],heap[m]];k=m}}return top};
   let it=0;
-  while(heap.length&&it++<120000){const[,u]=pop();if(closed[u])continue;closed[u]=1;if(u===t)break;
+  while(heap.length&&it++<400000){const[,u]=pop();if(closed[u])continue;closed[u]=1;if(u===t)break;
     for(const e of MAP.adj[u]){const ng=g[u]+e.len*(MAP.ways[e.w].kind==='service'?2.5:1)*(e.contra?1.6:1);if(ng<g[e.to]){g[e.to]=ng;from[e.to]=u;fe[e.to]=e;push(ng+h(e.to),e.to)}}}
   if(from[t]<0&&!isSrc.has(t))return{pts:[],edges:[]};
   const pts=[],edges=[];for(let u=t;u>=0;u=from[u]){pts.push(MAP.nodes[u]);if(fe[u])edges.push(fe[u]);if(from[u]<0)break}

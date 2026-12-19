@@ -684,7 +684,8 @@ const ENGPROF={"muscle": {"n": 4, "width": 0.8, "rough": 0.15, "res": 450, "turb
 /* engine synth: firing pulses of a multi-cylinder engine, soft-clipped and filtered; rpm follows speed through gears */
 const ENGINES={muscle:{fire:4,idle:650,red:6400,gears:8,r:.4,top:.85},palio:{fire:2,idle:800,red:5200,gears:5,r:.3,top:.84},hatch:{fire:2,idle:850,red:6700,gears:6,r:.28,top:.82},f1:{fire:4,idle:3000,red:12500,gears:7},hyper:{fire:8,idle:650,red:6400,gears:7,tone:'#',r:.22,top:.85},ita:{fire:4,idle:1000,red:7750,gears:5,r:.26,top:.88},gt:{fire:3,idle:900,red:8800,gears:5,r:.26,top:.88},kart:{fire:1,idle:2200,red:9500,gears:1}};
 function audioInit(){try{if(window.speechSynthesis&&!audioInit.v){audioInit.v=1;const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}}catch(e){}
-  try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();
+  try{if(!AC){{const AX=window.AudioContext||window.webkitAudioContext;try{AC=new AX({latencyHint:'playback'})}catch(e){AC=new AX()}}  // bigger audio buffer: fewer dropouts on phones
+  
   const master=AC.createGain();master.gain.value=0;master.connect(AC.destination);engG=master;
   if(AC.audioWorklet&&window.AudioWorkletNode){
     const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
@@ -725,8 +726,8 @@ function updateEngine(dt,up,vs){
   if(!ENG.o1){ // real-engine synth (AudioWorklet)
     const cid=CARS[sel.car].id,K=KIT[cid];if(KITS[cid]&&!K)kitLoad(cid);const useK=!!(K&&K.bufs);
     if(useK){if(!SE||SE.id!==cid)seBuild(cid);seUpdate(dt,up,E)}else if(SE)seStop();
-    if(ENG.wg)ENG.wg.gain.setTargetAtTime(useK?0:1,t,.05);
-    if(ENG.node){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
+    if(ENG.node&&ENG.wg&&ENG.wOn!==!useK){ENG.wOn=!useK;try{if(useK)ENG.node.disconnect();else ENG.node.connect(ENG.wg)}catch(e){}}  // the old synth is not even computed while a kit plays
+    if(ENG.node&&!useK){const P=ENGPROF[cid]||ENGPROF.palio;ENG.node.port.postMessage({...P,rpm:ENG.rpm,load:ENG.shiftT>0?0:(up?1:.12)})}
     engG.gain.setTargetAtTime((on&&(ENG.node||useK))?.34:0,t,.05);
     ENG.sg.gain.setTargetAtTime(on&&Math.abs(vs)>3.5&&sp>4?Math.min(.06,(Math.abs(vs)-3.5)*.02):0,t,.04);
     return}
@@ -754,14 +755,15 @@ function seNoise(){if(!seNoise.b){const b=AC.createBuffer(1,AC.sampleRate*2,AC.s
 function seBuild(id){seStop();const K=KIT[id],C=KITS[id],t=AC.currentTime;
   if(!seBuild.lim){const sh=AC.createWaveShaper(),cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=(i/1023.5-1)*1.5;cv[i]=Math.tanh(x*1.2)/Math.tanh(1.2)}sh.curve=cv;const pre=AC.createGain();pre.gain.value=1/1.5;pre.connect(sh);sh.connect(engG);seBuild.lim=pre}
   const bus=AC.createGain();bus.gain.value=0;bus.gain.setTargetAtTime(1,t,.08);bus.connect(seBuild.lim);
-  const v=K.bufs.map(pr=>pr.map(b=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(bus);s.start(t,Math.random()*b.duration);return{s,g}}));
-  const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,er:K.m.pontos[0]};
+  // only the 2 neighbouring rpm points (4 loops) play at a time: sources are created on demand and stopped when silent (phones glitch with 18 loops running)
+  const v=K.bufs.map(pr=>pr.map(b=>{const g=AC.createGain();g.gain.value=0;g.connect(bus);return{b,s:null,g,cg:0,idle:0}}));
+  const S={id,K,C,bus,v,src:[],load:0,thr:0,boost:0,popT:0,prevOn:0,er:K.m.pontos[0],erS:null};
   const osc=(type,g)=>{const o=AC.createOscillator(),gg=AC.createGain();o.type=type;gg.gain.value=0;o.connect(gg);gg.connect(bus);o.start();S.src.push(o);return{o,g:gg}};
   const noise=(fc,Q)=>{const s=AC.createBufferSource();s.buffer=seNoise();s.loop=true;s.playbackRate.value=.9+Math.random()*.2;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=fc;f.Q.value=Q;const g=AC.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(bus);s.start();S.src.push(s);return{g}};
   if(C.turbo){S.tw=osc('sine');S.tw2=osc('sine');S.tn=noise(5200,.8)}
   if(C.sc){const w=AC.createPeriodicWave(new Float32Array([0,1,.5,0]),new Float32Array([0,0,0,.25]));S.sw=osc('sine');S.sw.o.setPeriodicWave(w);S.sw2=osc('sine');S.sn=noise(3500,.7)}
   SE=S}
-function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{S.v.forEach(p=>p.forEach(x=>x.s.stop()));S.src.forEach(x=>x.stop());S.bus.disconnect()}catch(e){}},400);SE=null}
+function seStop(){if(!SE)return;const S=SE,t=AC.currentTime;S.bus.gain.setTargetAtTime(0,t,.05);setTimeout(()=>{try{S.v.forEach(p=>p.forEach(x=>{if(x.s)x.s.stop()}));S.src.forEach(x=>x.stop());S.bus.disconnect()}catch(e){}},400);SE=null}
 function seBiq(type,fc,Q){const sr=AC.sampleRate,w=2*Math.PI*fc/sr,al=Math.sin(w)/(2*Q),c=Math.cos(w),a0=1+al;
   const f=type==='lp'?{b0:(1-c)/2/a0,b1:(1-c)/a0,b2:(1-c)/2/a0}:{b0:al/a0,b1:0,b2:-al/a0};Object.assign(f,{a1:-2*c/a0,a2:(1-al)/a0,x1:0,x2:0,y1:0,y2:0});
   return x=>{const y=f.b0*x+f.b1*f.x1+f.b2*f.x2-f.a1*f.y1-f.a2*f.y2;f.x2=f.x1;f.x1=x;f.y2=f.y1;f.y1=y;return y}}
@@ -774,11 +776,18 @@ function seBlow(p,lvl){const sr=AC.sampleRate,n=Math.floor(sr*(.25+.35*p)),b=AC.
   const s=AC.createBufferSource();s.buffer=b;s.connect(SE.bus);s.start()}
 function seUpdate(dt,up,E){const S=SE,m=S.K.m,P=m.pontos,C=S.C,t=AC.currentTime;
   const fr=Math.max(0,Math.min(1.03,(ENG.rpm-E.idle)/(E.red-E.idle)));
-  const er=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*((m.topo||m.redline*.97)-m.idle)));S.er=er;
+  const er0=Math.max(P[0],Math.min(P[P.length-1]*1.04,m.idle+fr*((m.topo||m.redline*.97)-m.idle)));
+  // engine inertia: a gear change drops/raises the revs in ~0.1 s instead of jumping (a jump = pitch blip + crossfade between far loops)
+  if(S.erS==null)S.erS=er0;S.erS+=(er0-S.erS)*(1-Math.exp(-dt/(er0>S.erS?.06:.11)));const er=S.erS;S.er=er;
   const on=up&&ENG.shiftT<=0?1:0;S.load+=(on-S.load)*Math.min(1,dt*(on?14:9));
   let i=0;while(i<P.length-2&&er>P[i+1])i++;const x=Math.max(0,Math.min(1,Math.log(er/P[i])/Math.log(P[i+1]/P[i])));
-  for(let j=0;j<P.length;j++){const w=j===i?Math.cos(x*Math.PI/2):j===i+1?Math.sin(x*Math.PI/2):0,r=er/P[j];
-    for(let k=0;k<2;k++){const V=S.v[j][k],g=w*(k?(1-S.load)*.62:S.load)*.8;V.g.gain.setTargetAtTime(g,t,.03);if(w>0||V.r==null||Math.abs(V.r-r)>.01){V.s.playbackRate.setTargetAtTime(Math.max(.5,Math.min(2,r)),t,.02);V.r=r}}}
+  const ga=1-Math.exp(-dt/.03);
+  for(let j=0;j<P.length;j++){const w=j===i?Math.cos(x*Math.PI/2):j===i+1?Math.sin(x*Math.PI/2):0,r=Math.max(.5,Math.min(2,er/P[j]));
+    for(let k=0;k<2;k++){const V=S.v[j][k],tg=w*(k?(1-S.load)*.62:S.load)*.8;
+      if(tg>.002||V.cg>.002){V.idle=0;
+        if(!V.s){const sr=AC.createBufferSource();sr.buffer=V.b;sr.loop=true;sr.playbackRate.value=r;sr.connect(V.g);sr.start(t,Math.random()*V.b.duration);V.s=sr}
+        V.cg+=(tg-V.cg)*ga;V.g.gain.value=V.cg;V.s.playbackRate.value=r}
+      else if(V.s){V.idle+=dt;if(V.idle>.4){try{V.s.stop();V.s.disconnect()}catch(e){}V.s=null;V.cg=0;V.g.gain.value=0}}}}
   const g=er/m.redline;
   if(C.turbo){const carga=Math.max(0,Math.min(1,(g-.3)/.5))*on;S.boost+=(carga-S.boost)*(1-Math.exp(-dt/(carga>S.boost?.7:.12)));
     const f=1800+6500*S.boost*Math.max(.2,Math.min(1,g));S.tw.o.frequency.setTargetAtTime(f,t,.02);S.tw2.o.frequency.setTargetAtTime(f*2,t,.02);

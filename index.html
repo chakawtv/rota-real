@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.8 alfa</div>
+      <div class="ver" id="ver">v0.1.9 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -1028,8 +1028,12 @@ for(const c of CARS){const v=CAR_VB[c.id]||[-c.L/2,-c.W/2,c.L,c.W];CAR_VB[c.id]=
 function ell(c,x,y,rx,ry){c.beginPath();c.ellipse(x,y,rx,ry,0,0,7)}
 function wheel(c,x,y,l,w){c.fillStyle='#1e1e24';rr(c,x-l/2,y-w/2,l,w,Math.min(l,w)*.3);c.fill();c.fillStyle='#55555f';c.fillRect(x-l*.15,y-w/2,l*.3,w)}
 function lights(c,L,W,front,rear){c.fillStyle=front;ell(c,L/2-.28,-W/2+.42,.22,.16);c.fill();ell(c,L/2-.28,W/2-.42,.22,.16);c.fill();c.fillStyle=rear;c.fillRect(-L/2,-W/2+.25,.18,.5);c.fillRect(-L/2,W/2-.75,.18,.5)}
+/* anti-serrilhado: o desenho é reduzido em etapas de 1/2 (mipmap) e usa o tamanho mais próximo do que aparece na tela, assim as linhas retas ficam suaves */
+const MIP={};
+function sprMip(id,px){const im=SPR[id];let L=MIP[id];if(!L||L.src!==im){L=MIP[id]={src:im,lv:[im]};let w=im.width,h=im.height,prev=im;while(w>40){w=Math.round(w/2);h=Math.round(h/2);const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(prev,0,0,w,h);L.lv.push(cv);prev=cv}}
+  let best=L.lv[0];for(const q of L.lv){if(q.width>=px*1.15)best=q;else break}return best}
 function drawCarBody(c,id){
-  if(SPR[id]){const v=CAR_VB[id];c.drawImage(SPR[id],v[0],v[1],v[2],v[3]);if(keys.down&&c===ctx){const CC=CARS.find(k=>k.id===id);c.fillStyle='rgba(255,40,40,.55)';c.beginPath();c.arc(-CC.L/2,-CC.W/2+.35,.35,0,7);c.arc(-CC.L/2,CC.W/2-.35,.35,0,7);c.fill()}return}
+  if(SPR[id]){const v=CAR_VB[id];c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';c.drawImage(sprMip(id,v[2]*(c.getTransform().a||1)),v[0],v[1],v[2],v[3]);if(keys.down&&c===ctx){const CC=CARS.find(k=>k.id===id);c.fillStyle='rgba(255,40,40,.55)';c.beginPath();c.arc(-CC.L/2,-CC.W/2+.35,.35,0,7);c.arc(-CC.L/2,CC.W/2-.35,.35,0,7);c.fill()}return}
   const CC=CARS.find(k=>k.id===id),L=CC.L,W=CC.W,brake=keys.down?'#ff3030':'#9a1820',ol='#1d1d26';
   c.lineJoin='round';c.fillStyle='rgba(0,0,0,.25)';ell(c,.25,.3,L/2+.1,W/2+.05);c.fill();
   if(id==='kart'){

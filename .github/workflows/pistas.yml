@@ -16,6 +16,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install pillow
       - run: python tools/bake_pistas.py
+      - run: pip install networkx && python tools/limpar_pistas.py
       - run: |
           ls -la pistas
           git config user.name "rota-real-bot"

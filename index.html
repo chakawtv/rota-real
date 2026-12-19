@@ -741,7 +741,7 @@ function updateEngine(dt,up,vs){
 /* ===== engine-sim sound kits (Engine Simulator © 2022 AngeTheGreat / Ange Yaghi, MIT license, see sons/LICENSE-engine-sim.txt)
    Loops recorded at fixed rpm (on/off throttle) are crossfaded and pitched by the live rpm.
    Turbo whistle + blow-off, supercharger whine and exhaust bangs are synthesized live on top. ===== */
-const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v3/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1,bang:.5},f1:{f:'sons/v3/f1',bang:.3},muscle:{f:'sons/v3/muscle',sc:1,bang:1},gt:{f:'sons/v3/gt',turbo:1,bang:1},ita:{f:'sons/v3/ita',turbo:.9,bang:1},hatch:{f:'sons/v3/hatch',turbo:.8,bang:.5}};
+const KITS={kart:{f:'sons/v3/kart'},palio:{f:'sons/v4/palio'},hyper:{f:'sons/v3/hyper',turbo:1.1,bang:.5},f1:{f:'sons/v4/f1',bang:.3},muscle:{f:'sons/v3/muscle',sc:1,bang:1},gt:{f:'sons/v3/gt',turbo:1,bang:1},ita:{f:'sons/v3/ita',turbo:.9,bang:1},hatch:{f:'sons/v3/hatch',turbo:.8,bang:.5}};
 const KIT={};let SE=null;
 // reads the 16-bit PCM samples of a WAV ourselves: decodeAudioData would resample to the device rate (44.1/48 kHz) and every sample position in the json would be wrong
 function wavPCM(ab){const dv=new DataView(ab);let p=12;while(p+8<=ab.byteLength){const id=String.fromCharCode(dv.getUint8(p),dv.getUint8(p+1),dv.getUint8(p+2),dv.getUint8(p+3)),sz=dv.getUint32(p+4,true);

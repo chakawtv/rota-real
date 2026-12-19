@@ -55,11 +55,20 @@ for cid, nome, pais, la, lo in CIRCUITOS:
  way["leisure"~"park|garden|pitch"](around:{R_ROAD},{la},{lo});
  way["natural"~"water|wood"](around:{R_ROAD},{la},{lo}););out geom;"""
     js = None
-    for host in HOSTS:
-        try:
-            js = json.loads(get(host, ("data=" + urllib.parse.quote(q)).encode(), tries=2)); break
-        except SystemExit as e:
-            print(e, file=sys.stderr)
+    for rodada in range(3):
+        for host in HOSTS:
+            try:
+                txt = get(host, ("data=" + urllib.parse.quote(q)).encode(), tries=1).decode("utf-8", "replace")
+                js = json.loads(txt)
+                if "elements" in js:
+                    break
+                js = None
+            except BaseException as e:  # servidor ocupado devolve HTML/vazio: tenta o próximo
+                print("falhou", host, repr(e)[:120], file=sys.stderr)
+                js = None
+        if js is not None:
+            break
+        time.sleep(30)
     if js is None:
         print("pulou", nome); continue
     rw = [e for e in js["elements"] if e.get("tags", {}).get("highway") == "raceway" and "geometry" in e]

@@ -587,6 +587,9 @@ function carSources(){
     const behind=(p[0]-car.x)*fx+(p[1]-car.y)*fy<0;out.push([k,Math.hypot(p[0]-car.x,p[1]-car.y)+(behind?40:0)])}
   return out.length?out:[[nearestNodeFast(car.x,car.y),0]];
 }
+/* when the car is beside the road centre line, the blue line starts at the car and eases back to the centre over 30 m (no diagonal chord) */
+function shiftPts(pts){const q=nearestRoad(car.x,car.y);if(q.w<0)return pts;const ox=car.x-q.x,oy=car.y-q.y;if(Math.hypot(ox,oy)<.5)return pts;
+  let c=0;return pts.map((p,i)=>{if(i)c+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);const w=Math.max(0,1-c/30);return w?[p[0]+ox*w,p[1]+oy*w]:p})}
 function astar(s,t){
   const src=Array.isArray(s)?s:[[s,0]];
   if(t<0||!src.length||src[0][0]<0)return{pts:[],edges:[]};const N=MAP.nodes.length,g=new Float64Array(N).fill(Infinity),from=new Int32Array(N).fill(-1),fe=new Array(N),closed=new Uint8Array(N);
@@ -1193,7 +1196,7 @@ function frame(t){
   const dt=Math.min(0.05,(t-last)/1000||0);last=t;
   if(running&&!paused&&MAP){
     stepCar(dt);copStep(dt);checkRules(dt);bumpT-=dt;shake*=0.88;
-    if(trip){routeT-=dt;if(routeT<=0){routeT=0.5;const r=astar(carSources(),trip.target);route=r.pts.length?[[car.x,car.y],...r.pts]:[];routeEdges=r.edges;trimRoute();computeInstr();voiceInstr()}
+    if(trip){routeT-=dt;if(routeT<=0){routeT=0.5;const r=astar(carSources(),trip.target);route=r.pts.length?[[car.x,car.y],...shiftPts(r.pts)]:[];routeEdges=r.edges;trimRoute();computeInstr();voiceInstr()}
       else if(route.length){route[0]=[car.x,car.y];trimRoute()}
       if(trip.portal&&Math.hypot(trip.portal[0]-car.x,trip.portal[1]-car.y)<8)nextStage()}
     else route=[];
@@ -1244,11 +1247,12 @@ requestAnimationFrame(frame);
 /* ================= address suggestions (autocomplete, biased to nearby places) ================= */
 let userLL=null;
 function locate(){if(userLL||!navigator.geolocation)return;try{navigator.geolocation.getCurrentPosition(p=>{userLL=[p.coords.latitude,p.coords.longitude];store.set('lastll',userLL)},()=>{},{timeout:8000,maximumAge:300000})}catch(e){}}
-{const box=document.createElement('div');box.id='sug';document.body.appendChild(box);let cur=null,tm=0,seq=0;
+{const box=document.createElement('div');box.id='sug';document.body.appendChild(box);let cur=null,tm=0,seq=0;const last={inp:null,list:[],q:'',rf:null};
  const ref=()=>{if(running&&MAP&&MAP.lat0!=null)return w2ll(car.x,car.y);if(userLL)return userLL;if(origin)return[origin.lat,origin.lon];if(MAP&&MAP.lat0!=null)return[MAP.lat0,MAP.lon0];return store.get('lastll',null)};
  const hide=()=>{box.style.display='none';box.innerHTML=''};
  const show=(inp,list,rf)=>{
   if(!list.length){hide();return}
+  last.inp=inp;last.list=list;last.q=inp.value.trim();last.rf=rf;
   box.innerHTML='';
   for(const o of list){const b=document.createElement('button');const parts=o.display_name.split(',');
    const d=rf?hav(rf,[+o.lat,+o.lon]):null;
@@ -1266,7 +1270,8 @@ function locate(){if(userLL||!navigator.geolocation)return;try{navigator.geoloca
    if(my!==seq||cur!==inp)return;show(inp,js.slice(0,6),rf)}catch(e){hide()}};
  for(const id of['from','to','freeAt','srchQ']){const inp=$(id);inp.setAttribute('autocomplete','off');
   inp.addEventListener('input',()=>{cur=inp;clearTimeout(tm);tm=setTimeout(()=>ask(inp),650)});
-  inp.addEventListener('focus',()=>{cur=inp;locate()});inp.addEventListener('blur',()=>setTimeout(hide,200))}
+  inp.addEventListener('focus',()=>{cur=inp;locate()});inp.addEventListener('focus',()=>{if(last.inp===inp&&last.list.length&&inp.value.trim()===last.q)show(inp,last.list,last.rf)})}
+ document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&!(e.target.closest&&e.target.closest('input')))hide()},true)
  addEventListener('resize',hide)}
 
 /* ================= fullscreen: button, X to leave, swipe up from the bottom edge to leave ================= */

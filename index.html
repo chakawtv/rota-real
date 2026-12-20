@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.21 alfa</div>
+      <div class="ver" id="ver">v0.1.22 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -867,17 +867,16 @@ function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz
   const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
   return Pz.inPit}
 const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20},
-E:{n:'E · Guincho agudo contínuo',f:3200,q:.7,am:30,dp:.25,rum:.15,sp:40,tone:2100,tg:.9,vib:7},
-F:{n:'F · Guincho estridente + borracha',f:2400,q:.8,am:55,dp:.4,rum:.3,sp:40,tone:2700,tg:.7,vib:11},
-G:{n:'G · Guincho médio de drift',f:2000,q:.7,am:22,dp:.3,rum:.35,sp:40,tone:1500,tg:1,vib:5}};
-function tireP(){let k='E';try{k=localStorage.getItem('pneuPreset')||'E'}catch(e){}return TIRE[k]||TIRE.E}
+H:{n:'H · Igual ao clipe (guincho médio-grave)',f:900,q:.5,am:8,dp:.25,rum:.12,sp:40,cl:[90,7,360]},
+I:{n:'I · Igual ao clipe (guincho agudo ~800 Hz)',f:1000,q:.5,am:8,dp:.25,rum:.1,sp:40,cl:[650,5,900]}};
+function tireP(){let k='H';try{k=localStorage.getItem('pneuPreset')||'H'}catch(e){}return TIRE[k]||TIRE.H}
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
  const a=AC.createBufferSource();a.buffer=nb;a.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=P.f;bp.Q.value=P.q;const am=AC.createGain();am.gain.value=1-P.dp/2;
  const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
  a.connect(bp);bp.connect(am);am.connect(sg);a.start();
  const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
- sg.connect(AC.destination);if(P.tone){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=P.tone;const ob=AC.createBiquadFilter();ob.type='bandpass';ob.frequency.value=P.tone*1.15;ob.Q.value=3;const og=AC.createGain();og.gain.value=P.tg;const v=AC.createOscillator();v.frequency.value=P.vib;const vg=AC.createGain();vg.gain.value=P.tone*.025;v.connect(vg);vg.connect(o.frequency);v.start();o.connect(ob);ob.connect(og);og.connect(sg);o.start();window.__osc=o}else window.__osc=null;window.__sbp=bp;window.__lfo=lfo;window.__tp=P;return sg}
-function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5,P=window.__tp||TIRE.E;if(window.__osc)window.__osc.frequency.setTargetAtTime(P.tone*(.9+Math.min(sp,40)/40*.25),AC.currentTime,.1);if(window.__sbp)window.__sbp.frequency.setTargetAtTime(P.f*(1+Math.min(sp,40)/P.sp*.35),AC.currentTime,.08);if(window.__lfo)window.__lfo.frequency.setTargetAtTime(P.am*(.55+Math.min(sp,40)/32),AC.currentTime,.1);return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
+ const mlp=AC.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=2000;mlp.Q.value=.5;sg.connect(mlp);mlp.connect(AC.destination);if(P.cl){const lp2=AC.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=1800;lp2.Q.value=.7;const og=AC.createGain();og.gain.value=.55;lp2.connect(og);og.connect(sg);const v=AC.createOscillator();v.frequency.value=8;const vg=AC.createGain();vg.gain.value=40;v.connect(vg);v.start();const L=[];[[1,1],[1.035,.7],[.965,.7],[2,.45],[3,.25]].forEach(([r,g])=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=P.cl[0]*r;vg.connect(o.detune);const gg=AC.createGain();gg.gain.value=g;o.connect(gg);gg.connect(lp2);o.start();L.push([o,r])});window.__oscs=L;window.__lp2=lp2}else{window.__oscs=null}window.__sbp=bp;window.__lfo=lfo;window.__tp=P;return sg}
+function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5,P=window.__tp||TIRE.H;if(window.__oscs){const f0=Math.min(P.cl[2],P.cl[0]+Math.min(sp,45)*P.cl[1]);for(const[o,r]of window.__oscs)o.frequency.setTargetAtTime(f0*r,AC.currentTime,.12);window.__lp2.frequency.setTargetAtTime(Math.min(2000,f0*4.5),AC.currentTime,.12)};if(window.__sbp)window.__sbp.frequency.setTargetAtTime(P.f*(1+Math.min(sp,40)/P.sp*.35),AC.currentTime,.08);if(window.__lfo)window.__lfo.frequency.setTargetAtTime(P.am*(.55+Math.min(sp,40)/32),AC.currentTime,.1);return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;

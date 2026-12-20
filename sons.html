@@ -1,7 +1,7 @@
 <!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Teste de sons</title>
 <style>body{font:16px system-ui;background:#10161c;color:#eee;margin:0;padding:16px;max-width:520px}button{font:inherit;padding:14px;margin:6px 0;width:100%;border-radius:12px;border:0;background:#2a7;color:#fff}button.s{background:#357}h2{margin:18px 0 4px}small{color:#9ab}</style>
 <h1>Teste de sons</h1><small>Toque para ouvir. "Usar no jogo" salva a escolha neste aparelho.</small>
-<h2>Pneu arranhando (freio de mão)</h2><div id=l></div><p id=m></p>
+<h2>Pneu: quanto a roda está presa</h2><label>Deslize da roda: <b id=sv>40</b>% <small>(0 = rolando, 100 = travada)</small><input id=sl type=range min=0 max=100 value=40 style='width:100%'></label><label>Velocidade: <b id=vv>25</b> m/s<input id=sp type=range min=5 max=45 value=25 style='width:100%'></label><button id=go>▶ Tocar contínuo (H) / parar</button><button class=s id=auto>▶ Simular freio de mão (roda trava devagar)</button><h2>Antigos</h2><div id=l></div><p id=m></p>
 <script>
 const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20},
 H:{n:'H · Igual ao clipe (guincho médio-grave)',f:900,q:.5,am:8,dp:.25,rum:.12,sp:40,cl:[90,7,360]},
@@ -9,10 +9,19 @@ I:{n:'I · Igual ao clipe (guincho agudo ~800 Hz)',f:1000,q:.5,am:8,dp:.25,rum:.
 function tireP(){let k='A';try{k=localStorage.getItem('pneuPreset')||'A'}catch(e){}return TIRE[k]||TIRE.A}
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
  const a=AC.createBufferSource();a.buffer=nb;a.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=P.f;bp.Q.value=P.q;const am=AC.createGain();am.gain.value=1-P.dp/2;
- const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
+ const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();window.__lfg=lg;
  a.connect(bp);bp.connect(am);am.connect(sg);a.start();
  const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
  const mlp=AC.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=2000;mlp.Q.value=.5;sg.connect(mlp);mlp.connect(AC.destination);if(P.cl){const lp2=AC.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=1800;lp2.Q.value=.7;const og=AC.createGain();og.gain.value=.55;lp2.connect(og);og.connect(sg);const v=AC.createOscillator();v.frequency.value=8;const vg=AC.createGain();vg.gain.value=40;v.connect(vg);v.start();const L=[];[[1,1],[1.035,.7],[.965,.7],[2,.45],[3,.25]].forEach(([r,g])=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=P.cl[0]*r;vg.connect(o.detune);const gg=AC.createGain();gg.gain.value=g;o.connect(gg);gg.connect(lp2);o.start();L.push([o,r])});window.__oscs=L;window.__lp2=lp2}else{window.__oscs=null}window.__sbp=bp;window.__lfo=lfo;window.__tp=P;return sg}
+/* tyre noise from how much the tyre slips: s 0..1. Squeal starts at the grip limit (high, tonal, loud), then as slip grows it drops to a moan and a judder (locked wheel: low, rough, a bit quieter) */
+function tireUpdate(s,sp,t){const P=window.__tp||TIRE.H;if(!P.cl||!window.__oscs)return null;
+  const hi=Math.min(P.cl[2],P.cl[0]+Math.min(sp,45)*P.cl[1]),lo=Math.max(70,hi*.28),f0=hi*Math.pow(lo/hi,Math.min(1,Math.max(0,(s-.15)/.85)));
+  for(const[o,r]of window.__oscs)o.frequency.setTargetAtTime(f0*r,t,.06);
+  window.__lp2.frequency.setTargetAtTime(Math.min(2000,f0*4.5),t,.06);
+  if(window.__lfo)window.__lfo.frequency.setTargetAtTime(P.am*(.7+s*1.8),t,.1);
+  if(window.__lfg)window.__lfg.gain.setTargetAtTime(.12+.4*s,t,.1);
+  const bell=Math.exp(-Math.pow((s-.38)/.42,2)),sf=Math.min(1,.35+sp/22);
+  return Math.min(.24,(s<.06?0:(.04+.2*bell)*sf+.05*s*sf))}
 let AC,cur=null;
 function play(k){try{localStorage.setItem('pneuPreset',k)}catch(e){}
  if(cur){cur.stop()}AC=AC||new (window.AudioContext||webkitAudioContext)();AC.resume();
@@ -24,4 +33,12 @@ function play(k){try{localStorage.setItem('pneuPreset',k)}catch(e){}
  cur={stop(){try{sg.disconnect()}catch(e){}}};setTimeout(()=>{if(cur)cur.stop()},4200);
  document.getElementById('m').textContent='Tocando '+P.n+' (escolhida para o jogo)'}
 for(const k in TIRE){const b=document.createElement('button');b.textContent='▶ '+TIRE[k].n;b.onclick=()=>play(k);document.getElementById('l').appendChild(b)}
+
+let live=null;const sl=document.getElementById('sl'),spd=document.getElementById('sp');
+function ensure(){if(live)return;AC=AC||new (window.AudioContext||webkitAudioContext)();AC.resume();try{localStorage.setItem('pneuPreset','H')}catch(e){}
+ const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;live={sg:makeTire(AC,nb)};upd()}
+function upd(){document.getElementById('sv').textContent=sl.value;document.getElementById('vv').textContent=spd.value;if(!live)return;const g=tireUpdate(sl.value/100,+spd.value,AC.currentTime);live.sg.gain.setTargetAtTime(g||0,AC.currentTime,.05)}
+sl.oninput=spd.oninput=upd;
+document.getElementById('go').onclick=()=>{if(live){live.sg.gain.value=0;live.sg.disconnect();live=null;if(window.__tm)clearInterval(window.__tm)}else ensure()};
+document.getElementById('auto').onclick=()=>{if(!live)ensure();let t0=performance.now();if(window.__tm)clearInterval(window.__tm);window.__tm=setInterval(()=>{const e=(performance.now()-t0)/1000;sl.value=Math.round(Math.min(100,e<.4?e/.4*20:20+(e-.4)/2.2*80));spd.value=Math.round(Math.max(8,28-e*3));upd();if(e>4){clearInterval(window.__tm);if(live){live.sg.gain.setTargetAtTime(0,AC.currentTime,.2)}}},50)};
 </script>

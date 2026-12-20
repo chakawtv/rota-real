@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.35 alfa</div>
+      <div class="ver" id="ver">v0.1.36 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -279,7 +279,7 @@ function buildMap(raw){
       const src=w.pts,d=[src[0]];for(let i=1;i<src.length;i++){const a=src[i-1],b=src[i],n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/25);for(let k=1;k<=n;k++)d.push(k===n?b:[a[0]+(b[0]-a[0])*k/n,a[1]+(b[1]-a[1])*k/n])}
       w.pts=d}
     const kind=kindOf(w.kind),K=KINDS[kind];
-    WS=sel.facil==='on'?2.4:1.9;let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(36,(ln*3.3+1.5)*WS));
+    WS=sel.facil==='on'?2.8:2.3;let width=K.w*WS;const ln=parseInt(w.lanes);if(ln>0)width=Math.max(7,Math.min(36,(ln*3.3+1.5)*WS));
     if(kind==='raceway')width=sel.facil==='on'?36:28; // wide enough for kids to steer
     if(w.oneway&&!ln)width=Math.max(7,width*0.85);
     const path=new Path2D();let bx0=1e9,by0=1e9,bx1=-1e9,by1=-1e9;
@@ -1189,15 +1189,15 @@ function drawRouteLine(vx0,vy0,vx1,vy1){
 }
 function render(){
   const s=Math.hypot(car.vx,car.vy);slopeS+=(Math.max(-.2,Math.min(.2,slope))-slopeS)*.03;
-  const base=MAP.pista?15:lookNow==="map"?20:16;
-  const tz=Math.max(MAP.pista?10:9,Math.min(base,base+1-s*0.1))*(1+slopeS*1.1);zoom+=((window.__z||tz)-zoom)*0.04;
+  const base=MAP.pista?15:lookNow==="map"?16.5:13.5;
+  const tz=Math.max(MAP.pista?10:8,Math.min(base,base+1-s*0.1))*(1+slopeS*1.1);zoom+=((window.__z||tz)-zoom)*0.04;
   const targetA=sel.cam==='heading'?-car.a-Math.PI/2:0;let da=targetA-camA;while(da>Math.PI)da-=2*Math.PI;while(da<-Math.PI)da+=2*Math.PI;camA+=da*0.07;
   const sc=zoom*DPR;
   ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle=lookNow==='map'?'#eef3e2':'#3a4a3a';ctx.fillRect(0,0,cv.width,cv.height);
   const sx=(Math.random()-.5)*shake*8*DPR,sy=(Math.random()-.5)*shake*8*DPR;
-  const look=MAP.pista?0:Math.min(12,s*0.45),cxw=car.x+Math.cos(car.a)*look,cyw=car.y+Math.sin(car.a)*look;
-  const oy=MAP.pista?0.5:sel.cam==='heading'?0.57:0.5;
+  const look=MAP.pista?0:Math.min(4,s*0.15),cxw=car.x+Math.cos(car.a)*look,cyw=car.y+Math.sin(car.a)*look;
+  const oy=MAP.pista?0.5:sel.cam==='heading'?0.58:0.54;
   ctx.setTransform(1,0,0,1,cv.width/2+sx,cv.height*oy+sy);ctx.rotate(camA);ctx.scale(sc,sc);ctx.translate(-cxw,-cyw);
   const vr=Math.hypot(W,H)/zoom*0.75;
   const vx0=cxw-vr,vx1=cxw+vr,vy0=cyw-vr,vy1=cyw+vr,vis=bb=>bb[2]>vx0&&bb[0]<vx1&&bb[3]>vy0&&bb[1]<vy1;

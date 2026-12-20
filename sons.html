@@ -8,7 +8,7 @@ G:{n:'G · Granular com seus 2 clipes originais (padrão)',gran:1,sp:40},
 H:{n:'H · Guincho sintético médio-grave',am:8,sp:40,cl:[90,7,360],rg:0},
 I:{n:'I · Guincho sintético ~800 Hz',am:8,sp:40,cl:[650,5,900],rg:0},
 J:{n:'J · Guincho sintético agudo 1-2,5 kHz + chiado',am:8,sp:40,cl:[900,16,2400],hiss:1,rg:0}};
-function tireP(){let k='G';try{k=localStorage.getItem('pneuPreset')||'G'}catch(e){}return TIRE[k]||TIRE.G}
+function tireP(){let k='G';try{k=localStorage.getItem('pneuPreset2')||'G'}catch(e){}return TIRE[k]||TIRE.G}
 /* tyre noise = 3 layers (see estudos/drift-fisica.md): low rumble/moan (real clip, 100-1000 Hz), tonal squeal (800-2500 Hz, loud at the grip limit, pitch falls as the wheel locks), hiss (3-8 kHz, hard sliding) */
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;window.__tp=P;
  window.__real=null;window.__oscs=null;window.__rg=null;window.__og=null;window.__hiss=null;
@@ -47,7 +47,7 @@ function tireUpdate(s,sp,t){const P=window.__tp||TIRE.G;
 let AC,cur=null;let tLock=0;
 function loadTire(){if(window.__tireBuf||!window.AudioContext)return;const ld=(u,k)=>fetch(u).then(r=>r.arrayBuffer()).then(b=>new (window.OfflineAudioContext||webkitOfflineAudioContext)(1,1,22050).decodeAudioData(b)).then(buf=>{window[k]=buf}).catch(()=>{});ld('sons/pneu/limite_orig.wav','__tireBuf');ld('sons/pneu/trava_orig.wav','__tireBuf2')}
 loadTire();
-function play(k){try{localStorage.setItem('pneuPreset',k)}catch(e){}if(live){live.sg.gain.value=0;live.sg.disconnect();live=null}ensure();document.getElementById('auto').click();document.getElementById('m').textContent='Tocando '+TIRE[k].n+' (escolhido para o jogo)'}
+function play(k){try{localStorage.setItem('pneuPreset2',k)}catch(e){}if(live){live.sg.gain.value=0;live.sg.disconnect();live=null}ensure();document.getElementById('auto').click();document.getElementById('m').textContent='Tocando '+TIRE[k].n+' (escolhido para o jogo)'}
 for(const k in TIRE){const b=document.createElement('button');b.textContent='▶ '+TIRE[k].n;b.onclick=()=>play(k);document.getElementById('l').appendChild(b)}
 
 let live=null;const sl=document.getElementById('sl'),spd=document.getElementById('sp');

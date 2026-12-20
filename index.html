@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.33 alfa</div>
+      <div class="ver" id="ver">v0.1.34 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -871,7 +871,7 @@ G:{n:'G · Granular com seus 2 clipes originais (padrão)',gran:1,sp:40},
 H:{n:'H · Guincho sintético médio-grave',am:8,sp:40,cl:[90,7,360],rg:0},
 I:{n:'I · Guincho sintético ~800 Hz',am:8,sp:40,cl:[650,5,900],rg:0},
 J:{n:'J · Guincho sintético agudo 1-2,5 kHz + chiado',am:8,sp:40,cl:[900,16,2400],hiss:1,rg:0}};
-function tireP(){let k='G';try{k=localStorage.getItem('pneuPreset')||'G'}catch(e){}return TIRE[k]||TIRE.G}
+function tireP(){let k='G';try{k=localStorage.getItem('pneuPreset2')||'G'}catch(e){}return TIRE[k]||TIRE.G}
 /* tyre noise = 3 layers (see estudos/drift-fisica.md): low rumble/moan (real clip, 100-1000 Hz), tonal squeal (800-2500 Hz, loud at the grip limit, pitch falls as the wheel locks), hiss (3-8 kHz, hard sliding) */
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;window.__tp=P;
  window.__real=null;window.__oscs=null;window.__rg=null;window.__og=null;window.__hiss=null;

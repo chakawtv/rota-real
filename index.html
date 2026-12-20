@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.30 alfa</div>
+      <div class="ver" id="ver">v0.1.31 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -867,7 +867,7 @@ function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz
   const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
   return Pz.inPit}
 const TIRE={
-M:{n:'M · Seus 2 clipes de pneu + ronco leve (padrão)',am:8,sp:40,real:1,rum:1,rg:.9},
+M:{n:'M · Só os seus 2 clipes de pneu (padrão)',am:8,sp:40,real:1,rg:.9},
 R:{n:'R · Só os 2 clipes de pneu',am:8,sp:40,real:1,rg:1},
 H:{n:'H · Guincho sintético médio-grave',am:8,sp:40,cl:[90,7,360],rg:0},
 I:{n:'I · Guincho sintético ~800 Hz',am:8,sp:40,cl:[650,5,900],rg:0},

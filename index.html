@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.36 alfa</div>
+      <div class="ver" id="ver">v0.1.37 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -272,6 +272,13 @@ function buildMap(raw){
       const cu=Math.min(lu*.35,9),cv=Math.min(lv*.35,9);
       out.push([p[0]-ux/lu*cu,p[1]-uy/lu*cu],[p[0]+vx/lv*cv,p[1]+vy/lv*cv])}
     out.push(a[a.length-1]);a=out}return a};
+  // clean the street map: OSM unnamed 'service' ways are parking aisles, driveways and alleys inside lots (dead ends, odd loops). Drop them, then drop tiny pieces not connected to the street network.
+  if(!raw.ways.some(w=>w.kind==='raceway')){
+    let W=raw.ways.filter(w=>w.pts.length>1&&!(kindOf(w.kind)==='service'&&!w.name));
+    const par=W.map((_,i)=>i),f=i=>{while(par[i]!==i)i=par[i]=par[par[i]];return i},key=p=>Math.round(p[0]*2)+','+Math.round(p[1]*2),own=new Map();
+    W.forEach((w,i)=>{for(const p of w.pts){const k=key(p),o=own.get(k);if(o==null)own.set(k,i);else par[f(i)]=f(o)}});
+    const len=new Map();W.forEach((w,i)=>{let l=0;for(let j=1;j<w.pts.length;j++)l+=Math.hypot(w.pts[j][0]-w.pts[j-1][0],w.pts[j][1]-w.pts[j-1][1]);const r=f(i);len.set(r,(len.get(r)||0)+l)});
+    const before=raw.ways.length;W=W.filter((w,i)=>len.get(f(i))>=300);if(W.length>20)raw.ways=W;console.log('mapa limpo: ruas',before,'->',raw.ways.length)}
   for(const w of raw.ways){
     if(w.pts.length<2)continue;
     w.pts=smooth(w.pts);

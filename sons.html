@@ -3,22 +3,24 @@
 <h1>Teste de sons</h1><small>Toque para ouvir. "Usar no jogo" salva a escolha neste aparelho.</small>
 <h2>Pneu arranhando (freio de mão)</h2><div id=l></div><p id=m></p>
 <script>
-const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20}};
+const TIRE={A:{n:'A · Asfalto grosso',f:650,q:.7,am:42,dp:.55,rum:.9,sp:25},B:{n:'B · Borracha chiando',f:1000,q:1.6,am:26,dp:.3,rum:.5,sp:35},C:{n:'C · Arranhando seco',f:1600,q:.6,am:85,dp:.65,rum:.3,sp:30},D:{n:'D · Grave de cavalo de pau',f:420,q:.9,am:18,dp:.45,rum:1.2,sp:20},
+E:{n:'E · Guincho agudo contínuo',f:3200,q:.7,am:30,dp:.25,rum:.15,sp:40,tone:2100,tg:.9,vib:7},
+F:{n:'F · Guincho estridente + borracha',f:2400,q:.8,am:55,dp:.4,rum:.3,sp:40,tone:2700,tg:.7,vib:11},
+G:{n:'G · Guincho médio de drift',f:2000,q:.7,am:22,dp:.3,rum:.35,sp:40,tone:1500,tg:1,vib:5}};
 function tireP(){let k='A';try{k=localStorage.getItem('pneuPreset')||'A'}catch(e){}return TIRE[k]||TIRE.A}
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
  const a=AC.createBufferSource();a.buffer=nb;a.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=P.f;bp.Q.value=P.q;const am=AC.createGain();am.gain.value=1-P.dp/2;
  const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
  a.connect(bp);bp.connect(am);am.connect(sg);a.start();
  const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
- sg.connect(AC.destination);window.__sbp=bp;window.__tp=P;return sg}
-
+ sg.connect(AC.destination);if(P.tone){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=P.tone;const ob=AC.createBiquadFilter();ob.type='bandpass';ob.frequency.value=P.tone*1.15;ob.Q.value=3;const og=AC.createGain();og.gain.value=P.tg;const v=AC.createOscillator();v.frequency.value=P.vib;const vg=AC.createGain();vg.gain.value=P.tone*.025;v.connect(vg);vg.connect(o.frequency);v.start();o.connect(ob);ob.connect(og);og.connect(sg);o.start();window.__osc=o}else window.__osc=null;window.__sbp=bp;window.__lfo=lfo;window.__tp=P;return sg}
 let AC,cur=null;
 function play(k){try{localStorage.setItem('pneuPreset',k)}catch(e){}
  if(cur){cur.stop()}AC=AC||new (window.AudioContext||webkitAudioContext)();AC.resume();
  const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
  const sg=makeTire(AC,nb),P=TIRE[k],t=AC.currentTime;
  sg.gain.setValueAtTime(0,t);sg.gain.linearRampToValueAtTime(.18,t+.15);
- window.__sbp.frequency.setValueAtTime(P.f*1.1,t);window.__sbp.frequency.linearRampToValueAtTime(P.f*1.4,t+2);window.__sbp.frequency.linearRampToValueAtTime(P.f*.9,t+4);
+ if(window.__osc){window.__osc.frequency.setValueAtTime(P.tone*.95,t);window.__osc.frequency.linearRampToValueAtTime(P.tone*1.12,t+2);window.__osc.frequency.linearRampToValueAtTime(P.tone*.92,t+4)}window.__sbp.frequency.setValueAtTime(P.f*1.1,t);window.__sbp.frequency.linearRampToValueAtTime(P.f*1.4,t+2);window.__sbp.frequency.linearRampToValueAtTime(P.f*.9,t+4);
  sg.gain.setValueAtTime(.18,t+3.2);sg.gain.linearRampToValueAtTime(0,t+4);
  cur={stop(){try{sg.disconnect()}catch(e){}}};setTimeout(()=>{if(cur)cur.stop()},4200);
  document.getElementById('m').textContent='Tocando '+P.n+' (escolhida para o jogo)'}

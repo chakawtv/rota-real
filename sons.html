@@ -4,7 +4,7 @@
 <h2>Pneu: quanto a roda está presa</h2><label>Deslize da roda: <b id=sv>40</b>% <small>(0 = rolando, 100 = travada)</small><input id=sl type=range min=0 max=100 value=40 style='width:100%'></label><label>Velocidade: <b id=vv>25</b> m/s<input id=sp type=range min=5 max=45 value=25 style='width:100%'></label><button id=go>▶ Tocar contínuo (preset escolhido) / parar</button><button class=s id=auto>▶ Simular freio de mão (roda trava devagar)</button><h2>Escolher o som</h2><div id=l></div><p id=m></p>
 <script>
 const TIRE={
-M:{n:'M · Seus 2 clipes de pneu + ronco + chiado (padrão)',am:8,sp:40,real:1,hiss:1,rum:1,rg:.9},
+M:{n:'M · Seus 2 clipes de pneu + ronco leve (padrão)',am:8,sp:40,real:1,rum:1,rg:.9},
 R:{n:'R · Só os 2 clipes de pneu',am:8,sp:40,real:1,rg:1},
 H:{n:'H · Guincho sintético médio-grave',am:8,sp:40,cl:[90,7,360],rg:0},
 I:{n:'I · Guincho sintético ~800 Hz',am:8,sp:40,cl:[650,5,900],rg:0},
@@ -28,7 +28,7 @@ function tireUpdate(s,sp,t){const P=window.__tp||TIRE.M;if(!window.__real&&!wind
     for(const[o,r]of window.__oscs)o.frequency.setTargetAtTime(f0*r,t,.06);
     window.__lp2.frequency.setTargetAtTime(Math.min(6000,f0*4.5),t,.06);
     if(window.__og)window.__og.gain.setTargetAtTime(P.rg?.35*bell*1.4:.55,t,.06)}
-  if(window.__rum)window.__rum.gain.setTargetAtTime(.9*Math.pow(s,1.2),t,.1);
+  if(window.__rum)window.__rum.gain.setTargetAtTime(.3*Math.pow(s,1.2),t,.1);
   if(window.__hiss)window.__hiss.gain.setTargetAtTime(.18*Math.pow(s,1.5),t,.1);
   return on*Math.min(.3,(.06+.26*bell)*sf+.1*s*sf)}
 let AC,cur=null;let tLock=0;

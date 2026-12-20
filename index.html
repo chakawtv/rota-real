@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.18 alfa</div>
+      <div class="ver" id="ver">v0.1.19 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -590,7 +590,7 @@ $('gkey').addEventListener('change',()=>{store.set('gk',gKey());gSession=null});
 const car={x:0,y:0,a:0,vx:0,vy:0,steer:0};
 const keys={};
 let slope=0,slopeS=0,crashes=0,sparks=[],tn=0;
-let trip=null,route=[],routeEdges=[],routeT=0,running=false,paused=true,camA=0,zoom=6,skid=[],skidPrev=false,shake=0,bumpT=0,origin=null,lookNow='map';
+let trip=null,route=[],routeEdges=[],routeT=0,running=false,paused=true,camA=0,zoom=6,skid=[],skidPrev=false,dg=1,shake=0,bumpT=0,origin=null,lookNow='map';
 
 /* ================= routing (A*) ================= */
 function nearestNode(x,y){let best=-1,bd=1e18;for(const i of MAP.main){const p=MAP.nodes[i],d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;best=i}}return best}
@@ -894,10 +894,11 @@ function stepCar(dt){
   slope=MAP.elev?(heightAt(MAP,car.x+fx*3,car.y+fy*3)-heightAt(MAP,car.x-fx*3,car.y-fy*3))/6:0;
   {const sl=Math.max(-.3,Math.min(.3,slope));if(!hand||Math.abs(vf)>.3)vf-=9.8*sl*0.75*(sl>0?1+2/CC.acc:1)*dt;if(vf>maxF)vf-=(vf-maxF)*.9*dt}
   const st=steerAxis!=null&&!left&&!right?steerAxis:(right?1:0)-(left?1:0);car.steer+=(st-car.steer)*Math.min(1,dt*(st?6:9));
+  if(hand&&Math.abs(vf)>5)dg=Math.max(0,dg-dt*6);else dg=Math.min(1,dg+dt*(vs&&Math.abs(vs)>3?.5:1.5));
   const turnK=Math.min(1,Math.abs(vf)/5)*Math.sign(vf)/(1+Math.abs(vf)/30);
-  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand?(Math.abs(vf)>5?3.2:1.35):1);
-  vs*=Math.exp(-(hand?(Math.abs(vf)>5?.12:1.2):CC.grip)*dt);
-  {const sl=Math.abs(vs)>2.5||(hand&&Math.hypot(car.vx,car.vy)>4);if(sl){skid.push([car.x,car.y,car.a,Math.min(1,.35+Math.abs(vs)/8+(hand?.3:0)),skidPrev?0:1]);}skidPrev=sl}
+  car.a+=car.steer*CC.turn*(easy?1.2:1)*turnK*dt*(hand&&Math.abs(vf)<=5?1.35:1+2.2*(1-dg));
+  vs*=Math.exp(-(hand&&Math.abs(vf)<=5?1.2:.12+(CC.grip-.12)*dg)*dt);
+  {const sl=Math.abs(vs)>2.5||dg<.7&&Math.abs(vs)>1||(hand&&Math.hypot(car.vx,car.vy)>4);if(sl){skid.push([car.x,car.y,car.a,Math.min(1,.35+Math.abs(vs)/8+(hand?.3:0)),skidPrev?0:1]);}skidPrev=sl}
   const nfx=Math.cos(car.a),nfy=Math.sin(car.a);
   car.vx=nfx*vf-nfy*vs;car.vy=nfy*vf+nfx*vs;
   // sub-steps so fast cars never tunnel through a road edge

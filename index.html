@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.19 alfa</div>
+      <div class="ver" id="ver">v0.1.20 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -873,8 +873,8 @@ function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;
  const lfo=AC.createOscillator();lfo.type='sawtooth';lfo.frequency.value=P.am;const lg=AC.createGain();lg.gain.value=P.dp/2;lfo.connect(lg);lg.connect(am.gain);lfo.start();
  a.connect(bp);bp.connect(am);am.connect(sg);a.start();
  const b=AC.createBufferSource();b.buffer=nb;b.loop=true;b.playbackRate.value=.9;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=260;const rg=AC.createGain();rg.gain.value=P.rum;b.connect(lp);lp.connect(rg);rg.connect(sg);b.start();
- sg.connect(AC.destination);window.__sbp=bp;window.__tp=P;return sg}
-function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5,P=window.__tp||TIRE.A;if(window.__sbp)window.__sbp.frequency.setTargetAtTime(P.f*(1+Math.min(sp,40)/P.sp*.35),AC.currentTime,.08);return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
+ sg.connect(AC.destination);window.__sbp=bp;window.__lfo=lfo;window.__tp=P;return sg}
+function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const hb=keys.hand&&sp>5,P=window.__tp||TIRE.A;if(window.__sbp)window.__sbp.frequency.setTargetAtTime(P.f*(1+Math.min(sp,40)/P.sp*.35),AC.currentTime,.08);if(window.__lfo)window.__lfo.frequency.setTargetAtTime(P.am*(.55+Math.min(sp,40)/32),AC.currentTime,.1);return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
   const{up,down,left,right,hand}=keys;

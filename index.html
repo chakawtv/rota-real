@@ -179,7 +179,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:600}
       </div>
       <button class="go pistaBtn" data-go="vPistas">🏎️ Pistas de corrida</button>
       <button class="link" id="demo">Só treinar a direção (cidade de exemplo, sem internet)</button>
-      <div class="ver" id="ver">v0.1.32 alfa</div>
+      <div class="ver" id="ver">v0.1.33 alfa</div>
     </section>
     <!-- TRIP -->
     <section id="vTrip" class="view">
@@ -867,23 +867,36 @@ function pitZone(){const Pz=MAP&&MAP.pista;if(!Pz||!Pz.pitPts)return false;if(Pz
   const on=d<R;if(on!==Pz.inPit){Pz.inPit=on;flash(on?'Entrando no pit lane · 80 km/h':'Saindo do pit lane',on?2.2:1.6)}
   return Pz.inPit}
 const TIRE={
-M:{n:'M · Só os seus 2 clipes de pneu (padrão)',am:8,sp:40,real:1,rg:.9},
-R:{n:'R · Só os 2 clipes de pneu',am:8,sp:40,real:1,rg:1},
+G:{n:'G · Granular com seus 2 clipes originais (padrão)',gran:1,sp:40},
 H:{n:'H · Guincho sintético médio-grave',am:8,sp:40,cl:[90,7,360],rg:0},
 I:{n:'I · Guincho sintético ~800 Hz',am:8,sp:40,cl:[650,5,900],rg:0},
 J:{n:'J · Guincho sintético agudo 1-2,5 kHz + chiado',am:8,sp:40,cl:[900,16,2400],hiss:1,rg:0}};
-function tireP(){let k='M';try{k=localStorage.getItem('pneuPreset')||'M'}catch(e){}return TIRE[k]||TIRE.M}
+function tireP(){let k='G';try{k=localStorage.getItem('pneuPreset')||'G'}catch(e){}return TIRE[k]||TIRE.G}
 /* tyre noise = 3 layers (see estudos/drift-fisica.md): low rumble/moan (real clip, 100-1000 Hz), tonal squeal (800-2500 Hz, loud at the grip limit, pitch falls as the wheel locks), hiss (3-8 kHz, hard sliding) */
 function makeTire(AC,nb){const P=tireP(),sg=AC.createGain();sg.gain.value=0;window.__tp=P;
  window.__real=null;window.__oscs=null;window.__rg=null;window.__og=null;window.__hiss=null;
- const mlp=AC.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=P.hiss?9000:2300;mlp.Q.value=.5;sg.connect(mlp);mlp.connect(AC.destination);
+ const mlp=AC.createBiquadFilter();mlp.type='lowpass';mlp.frequency.value=(P.hiss||P.gran)?10000:2300;mlp.Q.value=.5;sg.connect(mlp);mlp.connect(AC.destination);
+ window.__gran=null;if(P.gran&&window.__tireBuf){const gA=AC.createGain(),gB=AC.createGain();gA.connect(sg);gB.connect(sg);window.__gran={AC,gA,gB,next:0}}
  if(P.real&&window.__tireBuf){const mk=(buf)=>{const src=AC.createBufferSource();src.buffer=buf;src.loop=true;const g=AC.createGain();g.gain.value=0;src.connect(g);g.connect(sg);src.start();return[src,g]};const A=mk(window.__tireBuf),B=mk(window.__tireBuf2||window.__tireBuf);window.__real=A[0];window.__rg=A[1];window.__real2=B[0];window.__rg2=B[1]}
  if(P.cl){const lp2=AC.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=1800;lp2.Q.value=.7;const og=AC.createGain();og.gain.value=.55;lp2.connect(og);og.connect(sg);const v=AC.createOscillator();v.frequency.value=8;const vg=AC.createGain();vg.gain.value=40;v.connect(vg);v.start();const L=[];[[1,1],[1.035,.7],[.965,.7],[2,.45],[3,.25]].forEach(([r,g])=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=P.cl[0]*r;vg.connect(o.detune);const gg=AC.createGain();gg.gain.value=g;o.connect(gg);gg.connect(lp2);o.start();L.push([o,r])});window.__oscs=L;window.__lp2=lp2;window.__og=og}
  if(P.rum){const r=AC.createBufferSource();r.buffer=nb;r.loop=true;r.playbackRate.value=.8;const rl=AC.createBiquadFilter();rl.type='lowpass';rl.frequency.value=320;const rgn=AC.createGain();rgn.gain.value=0;r.connect(rl);rl.connect(rgn);rgn.connect(sg);r.start();window.__rum=rgn}else window.__rum=null
  if(P.hiss){const h=AC.createBufferSource();h.buffer=nb;h.loop=true;h.playbackRate.value=1.1;const hb=AC.createBiquadFilter();hb.type='bandpass';hb.frequency.value=4500;hb.Q.value=.6;const hg=AC.createGain();hg.gain.value=0;h.connect(hb);hb.connect(hg);hg.connect(sg);h.start();window.__hiss=hg}
  return sg}
 /* s 0..1 = how much the wheel slips. Returns master gain. */
-function tireUpdate(s,sp,t){const P=window.__tp||TIRE.M;if(!window.__real&&!window.__oscs)return null;
+function tireUpdate(s,sp,t){const P=window.__tp||TIRE.G;
+  if(window.__gran){const G=window.__gran,A=window.__tireBuf,B=window.__tireBuf2||A,on=s<.06?0:1;
+    // which recording: grip-limit squeal (A) fades into the locking/sliding one (B) as slip grows
+    const wA=Math.exp(-Math.pow((s-.3)/.32,2)),wB=Math.min(1,Math.max(0,(s-.3)/.35));
+    // pitch: faster car = a bit higher, more slip = lower (hot, soft rubber)
+    const rate=(.88+Math.min(sp,40)/120)*(1.06-.16*s);
+    if(G.next<t)G.next=t;
+    while(G.next<t+.12){const t0=G.next,g=.1+Math.random()*.06;G.next+=.03+Math.random()*.015;
+      for(const[buf,w,lo,hi,dst]of[[A,wA,.3,.92,G.gA],[B,wB,.12,1.7,G.gB]]){if(w<.03)continue;
+        const r=rate*(1+(Math.random()-.5)*.05),src=G.AC.createBufferSource();src.buffer=buf;src.playbackRate.value=r;const e=G.AC.createGain();e.gain.setValueAtTime(0,t0);e.gain.linearRampToValueAtTime(w*1.1,t0+g*.5);e.gain.linearRampToValueAtTime(0,t0+g);src.connect(e);e.connect(dst);
+        const off=lo+Math.random()*Math.max(.01,Math.min(hi,buf.duration-.2)-lo);src.start(t0,off,g*r+.02);src.stop(t0+g+.05)}}
+    // level: ~40·log10(V) law (Sandberg & Ejsmont) softened for a game, loudest near the grip limit
+    const lv=Math.min(1.25,Math.pow(Math.max(sp,6)/28,1.3));return on*Math.min(.45,(.14+.2*Math.exp(-Math.pow((s-.4)/.45,2)))*lv)}
+  if(!window.__real&&!window.__oscs)return null;
   const bell=Math.exp(-Math.pow((s-.38)/.42,2)),sf=Math.min(1,.35+sp/22),on=s<.06?0:1;
   if(window.__real){const spf=.85+Math.min(sp,40)/130;window.__real.playbackRate.setTargetAtTime(spf*(1.08-.18*s),t,.08);window.__real2.playbackRate.setTargetAtTime(spf*(1.0-.2*s),t,.08);
     window.__rg.gain.setTargetAtTime(P.rg*Math.exp(-Math.pow((s-.3)/.3,2)),t,.06);window.__rg2.gain.setTargetAtTime(P.rg*Math.min(1,Math.max(0,(s-.3)/.35)),t,.08)}
@@ -898,7 +911,7 @@ function slipGain(on,vs,sp){if(!on||sp<=4)return 0;const ang=Math.abs(vs)/Math.m
   const g=tireUpdate(s,sp,AC.currentTime);if(g!=null)return g;
   const hb=keys.hand&&sp>5;return hb?Math.min(.2,.07+sp*.004):(Math.abs(vs)>3.5?Math.min(.1,(Math.abs(vs)-3.5)*.03):0)}
 let tLock=0;
-function loadTire(){if(window.__tireBuf||!window.AudioContext)return;const ld=(u,k)=>fetch(u).then(r=>r.arrayBuffer()).then(b=>new (window.OfflineAudioContext||webkitOfflineAudioContext)(1,1,22050).decodeAudioData(b)).then(buf=>{window[k]=buf}).catch(()=>{});ld('sons/pneu/limite.wav','__tireBuf');ld('sons/pneu/trava.wav','__tireBuf2')}
+function loadTire(){if(window.__tireBuf||!window.AudioContext)return;const ld=(u,k)=>fetch(u).then(r=>r.arrayBuffer()).then(b=>new (window.OfflineAudioContext||webkitOfflineAudioContext)(1,1,22050).decodeAudioData(b)).then(buf=>{window[k]=buf}).catch(()=>{});ld('sons/pneu/limite_orig.wav','__tireBuf');ld('sons/pneu/trava_orig.wav','__tireBuf2')}
 loadTire();
 function stepCar(dt){
   if(caughtT>0){car.vx=car.vy=0;return}
